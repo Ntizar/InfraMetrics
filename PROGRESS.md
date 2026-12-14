@@ -1,0 +1,119 @@
+# PROGRESS.md — InfraMetrics
+
+> Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
+> Última actualización: **2026-12-14** (sesión 1: construcción desde cero).
+
+## 1. Qué existe y funciona HOY
+
+### Base de datos de producto
+`/home/nan/data/inframetrics/inframetrics.db` (SQLite WAL; esquema `database/schemas/001_init.sql`).
+
+| Métrica | Valor verificado |
+|---|---|
+| Expedientes ingeridos (solo obra) | 8.737 (de 60.554 del ZIP 202611 + ATOM vigente) |
+| Expedientes con adjudicación | 4.026 |
+| Documentos referenciados | 82.359 (la mayoría enlaces del ATOM descartados; ver §3) |
+| Documentos descargados y verificados (`status=ok`) | creciendo por lotes (`scripts/bulk_detalle.sh`) |
+| Partidas extraídas (`raw_items`) | 58.440+ |
+| Observaciones de precio | 35.525 (E=29.741 de proyecto; D=5.784 reconstruidas por baja global) |
+| Conceptos normalizados (`items`) | 1.156 |
+| Expedientes con observaciones | 85 |
+
+Comprobación rápida:
+```bash
+sqlite3 ~/data/inframetrics/inframetrics.db "select evidence_category, count(*) from price_observations group by 1"
+```
+
+### Lo que se ejecutó y probó de verdad (2026-12-14)
+- Ingesta PLACSP (ATOM + ZIP mensual): 60.554 entradas, ~11.672 obras; filtro `--only-construction`
+  aplicado tras `parse_entry` (el filtro previo sobre `Element` no funcionaba).
+- Parser BC3 (FIEBDC-3) con capítulos `#`, capítulos estructurales sin `#` (Presto) y resolución de
+  referencias `CAP.01` → `CAP.01#`. Probado con: doc de alumbrado LA_MOTILLA (102 conceptos, 4 capítulos,
+  22 hojas), ZIP «Madrid2026» (4 BC3; el mayor 17.427 partidas / 38.152 hojas / 4.322 capítulos), y el
+  fixture sintético de tests.
+- Descarga de BC3 desde enlaces `GetDocumentByIdServlet` de la ficha de detalle → extracción →
+  normalización → reconstrucción → estadística.
+- API REST (FastAPI) sirviendo en `127.0.0.1:8788`: `/api/v1/health`, `/items`, `/items/{id}`,
+  `/prices/statistics`, `/prices/history`, `/prices/geography`, `/projects`, `/contracts/{id}`,
+  `/sources`, `/coverage`, `/quality`, `/evidence/{id}`, `/budgets/analyze` (multipart BC3 y JSON).
+- MCP `apps/mcp/server.py`: `initialize` → `tools/list` (19) → `tools/call` (`search_items`,
+  `get_price_evidence`, `get_data_coverage`, `analyze_budget`) OK contra la BD real.
+- Web Aurora v11 (8 páginas) servida por la API y verificada en Chromium headless con contenido real:
+  index (KPIs), buscar, concepto (ficha con estadísticas/histórico/geo), proyectos, proyecto, auditor,
+  calidad, metodología, api.
+- Auditor con BC3 real subido por multipart: `n_partidas=3, n_comparables=2` (Excavación m3:
+  mediana 21,29 €; Hormigón HA-30 bombeado: 587,96 € con confianza media; tubería DN300 sin comparable).
+- Suite `python -m unittest discover -s tests` → **10 tests OK**.
+
+### Cómo levantarlo
+```bash
+bash ~/Projects/InfraMetrics/scripts/serve.sh          # 127.0.0.1:8788 (API + web)
+bash ~/Projects/InfraMetrics/scripts/bulk_detalle.sh   # lotes de fichas + BC3 (background)
+bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documentos ya descubiertos
+```
+
+## 2. Decisiones tomadas (no revisitar sin motivo)
+
+1. **Nombre**: InfraMetrics (orden de David). Repo `Ntizar/InfraMetrics` privado.
+2. **Almacén**: SQLite + FTS5 (sin PostgreSQL/Docker en la VM). Esquema migrable a PostgreSQL.
+3. **Fuente principal**: PLACSP. Índice por ATOM/ZIP; **documentos reales por ficha de detalle**
+   (`GetDocumentByIdServlet` con `cifrado`), porque los enlaces `docAccCmpnt` del ATOM fallan casi
+   siempre (WAF `Request Rejected` / HTTP 500 NPE). Los 82k enlaces del ATOM sin descargar quedaron
+   como `status='descartado'` con nota; los 33 BC3 que sí funcionaron se re-extraeron.
+4. **Prisa y cortesía**: descarga secuencial con `INFRAMETRICS_DELAY` (0,8 s) y pausa entre fichas
+   (0,6 s). No se eluden protecciones; si el servidor rechaza, se registra y se reintenta con calma.
+5. **Evidencia**: A=certificado/liquidado, B=contractual/ofertado, C=reconstruido acreditado,
+   D=estimación por baja global (no se mezcla con A/B/C/E), E=precio de proyecto (BC3). Hoy hay E y D.
+6. **Baja**: `award_amount/budget_amount` solo cuando existe adjudicación y presupuesto; se etiqueta D.
+7. **Normalización v1 determinista**: familia/subfamilia/atributos; sin IA. `families.json`.
+8. **Capítulos BC3**: `#` por sufijo o inferidos por estructura (~D con precio 0 y hijos no básicos);
+   árbol con referencias sin `#` resueltas a `#`/`##`.
+9. **Angular de extracción**: se extraen las hojas del árbol de presupuesto (`budget_leaves`) con su
+   capítulo; si no hay árbol, se usa `partidas()`.
+10. **Privacidad**: el auditor no persiste los presupuestos subidos (`persist=False`).
+11. **Arranque de API**: `init_db()` no hace DDL si existe `meta.schema_version`, para convivir con
+    los lotes que escriben (antes fallaba con `database is locked`).
+12. **Disco**: blobs borrados tras extraer (`--purge`), conservando sha256/size/URL; el ZIP mensual
+    se borra tras ingerirlo. Disco al 92 % (≈1,6 GB libres): vigilar en cada lote.
+
+## 3. Pendiente / siguientes pasos (en orden)
+
+1. **Dejar correr `bulk_detalle.sh`** y vigilar disco. Objetivo Fase 2: ≥100 expedientes con BC3
+   procesado (hoy 85 expedientes con observaciones, pero muchas de contratos distintos; verificar
+   cuántos son BC3 propios vs reconstrucciones D).
+2. Cuando la cola de fichas avance, **bajar el ritmo si el WAF/500 vuelve** y revisar `documents.error`.
+3. **Backfill 2018–2025**: `scripts/ingest_placsp.py placsp_YYYYMM.zip --only-construction` mes a mes
+   (descargar, ingerir, borrar ZIP). Ojo: en los ZIP históricos los enlaces documentales también son
+   `docAccCmpnt`; los documentos útiles saldrán igualmente de la ficha (que requiere `idEvl` del ATOM).
+4. **Categorías B/A**: extraer ofertas económicas y certificaciones/adjudicaciones con precios unitarios
+   (PDF/XLSX). Sin esto, no hay precios contractuales reales; D sigue siendo estimación.
+5. **Normalización**: reducir el cajón «varios/otros conceptos» (hoy concentra cientos de obs con
+   confianza 0,35); añadir familias nuevas con evidencia; nunca fusionar sin regla.
+6. **Indicadores agregados** (€/km, €/m², €/hab-eq): necesitan denominadores de proyecto; implementar
+   extracción de magnitudes de memoria/PPT y `/api/v1/benchmarks` real.
+7. **Cron**: instalar con cron/systemd timers: diario `run_pipeline` (feed vigente + cola BC3),
+   semanal backfill, mensual auditoría de muestras y copia de seguridad de la BD (`sqlite3 .backup`).
+8. **Tests de contrato de API** y más casos BC3 reales como fixtures.
+9. **Despliegue web externo**: no autorizado aún; petición explícita a David si procede.
+
+## 4. Problemas conocidos y su causa
+
+- **`docAccCmpnt` del ATOM** → HTML «Request Rejected» (245 B) o `Error 500: java.lang.NullPointerException`
+  (42 B). No es rate limit fiable: unos funcionan y otros no. Solución vigente: ficha de detalle.
+- **Salidas de terminal a 1 línea** en esta VM: redirigir a fichero o usar scripts pequeños.
+- **API bloqueada al arrancar** si la BD está en transacción: resuelto con el fast-path de `init_db`.
+- **Normalización limitada por lotes** (`normalize_pendientes` procesa hasta 20.000 por ejecución).
+- **Concepto «Otros conceptos [ud]»**: agregado con 471 obs; no es un precio de mercado, es la cola de
+  partidas sin clasificar. No usarlo como referencia.
+
+## 5. Cómo continuar desde otra sesión
+
+```bash
+cd ~/Projects/InfraMetrics
+PY=~/.local/share/infra-venv/bin/python
+git log --oneline | head -5
+$PY -m unittest discover -s tests -v                    # deben pasar los 10
+tail -3 ~/.hermes/cache/scratch/im/bulk_detalle.log     # avance de lotes
+curl -s http://127.0.0.1:8788/api/v1/health | head -c 400
+```
+Leer `AGENTS.md` antes de tocar nada. No declarar nada hecho sin prueba.
