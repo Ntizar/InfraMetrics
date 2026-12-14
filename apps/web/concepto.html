@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de concepto · InfraMetrics</title>
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+  <p class="nz-rotulo" id="migas"><a class="nz-enlace" href="buscar.html">Buscador</a> / concepto</p>
+  <h1 class="nz-h1" id="nombre">Cargando…</h1>
+  <p class="nz-p" id="meta-concepto"></p>
+  <div class="nz-acciones" id="attrs" style="margin:var(--nz-e-3) 0"></div>
+
+  <div class="nz-kpis" id="kpis" style="margin:var(--nz-e-4) 0">
+    <div><span class="im-kpi-et">Observaciones</span><span class="im-kpi-v">—</span></div>
+    <div><span class="im-kpi-et">Proyectos</span><span class="im-kpi-v">—</span></div>
+    <div><span class="im-kpi-et">Mediana</span><span class="im-kpi-v">—</span></div>
+    <div><span class="im-kpi-et">P25 – P75</span><span class="im-kpi-v" style="font-size:var(--nz-t-17)">—</span></div>
+  </div>
+  <div id="aviso"></div>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Estadísticas por ámbito y categoría de evidencia</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-stats">
+        <thead><tr><th>Ámbito</th><th>Territorio</th><th>Ev.</th><th>Tipo de precio</th><th>Obs.</th><th>Proy.</th><th>P25</th><th>Mediana</th><th>P75</th><th>Mín.</th><th>Máx.</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="im-grid im-2">
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Evolución anual</h2></div>
+      <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+        <table class="nz-tabla" id="tabla-hist">
+          <thead><tr><th>Año</th><th>Obs.</th><th>Proy.</th><th>Mediana</th><th>P25</th><th>P75</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Distribución por comunidad autónoma</h2></div>
+      <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+        <table class="nz-tabla" id="tabla-geo">
+          <thead><tr><th>CCAA</th><th>Obs.</th><th>Proy.</th><th>Mediana</th><th>P25</th><th>P75</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <section class="nz-bloque im-bloque" style="margin-top:var(--nz-e-4)">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Observaciones originales (muestra)</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-obs">
+        <thead><tr><th>Precio</th><th>Ud.</th><th>Cant.</th><th>Ev.</th><th>Tipo</th><th>Fecha</th><th>Expediente</th><th>Método</th><th>Evidencia</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <p class="im-small" style="margin-top:var(--nz-e-3)">Descarga: <a class="nz-enlace" id="json" href="#">JSON del concepto</a></p>
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>
+(async function () {
+  IM.init("buscar.html");
+  const id = IM.qp("id");
+  const aviso = document.getElementById("aviso");
+  if (!id) { IM.error(aviso, new Error("Falta el parámetro id")); return; }
+  document.getElementById("json").href = "/api/v1/items/" + encodeURIComponent(id);
+  try {
+    const d = await IM.api("/api/v1/items/" + encodeURIComponent(id));
+    const it = d.item;
+    document.title = it.name + " · InfraMetrics";
+    document.getElementById("nombre").textContent = it.name;
+    document.getElementById("meta-concepto").innerHTML =
+      `Familia <strong>${IM.esc(it.family)}</strong>${it.subfamily && it.subfamily !== "general" ? " · " + IM.esc(it.subfamily) : ""} · unidad <span class="im-mono">${IM.esc(it.unit || "—")}</span> · código <span class="im-mono">${IM.esc(it.code)}</span> · id <span class="im-mono">${IM.esc(it.id)}</span>`;
+    if (it.description) {
+      document.getElementById("meta-concepto").insertAdjacentHTML("afterend",
+        `<p class="nz-p nz-p--suave">${IM.esc(it.description)}</p>`);
+    }
+    let attrs = {};
+    try { attrs = JSON.parse(it.attributes_schema || "{}"); } catch (e) {}
+    const chips = Object.entries(attrs).map(([k, v]) =>
+      `<span class="im-tag">${IM.esc(k)}: ${IM.esc(Array.isArray(v) ? v.join("+") : v)}</span>`).join("");
+    document.getElementById("attrs").innerHTML = chips +
+      `<span class="im-tag">confianza normalización ${(it.confidence != null ? (it.confidence * 100).toFixed(0) + " %" : "—")}</span>` +
+      `<span class="im-tag">v${IM.esc(it.version)}</span>`;
+
+    const nat = (d.statistics || []).find((s) => s.scope === "nacional") || (d.statistics || [])[0] || {};
+    document.getElementById("kpis").innerHTML = [
+      ["Observaciones", IM.num(d.n_observations, 0)],
+      ["Proyectos", IM.num(d.n_contracts, 0)],
+      ["Mediana", IM.eur(nat.median)],
+      ["P25 – P75", nat.p25 == null ? "—" : IM.eur(nat.p25) + " – " + IM.eur(nat.p75)],
+    ].map(([et, v]) => `<div><span class="im-kpi-et">${et}</span><span class="im-kpi-v">${v}</span></div>`).join("");
+
+    const sinMuestra = (nat.n_obs || 0) < 3 || (nat.n_contracts || 0) < 2;
+    aviso.innerHTML = `<div class="im-aviso-cat">${sinMuestra ?
+      "Muestra insuficiente: hay menos de 3 observaciones o de 2 proyectos independientes. La cifra es indicativa y no debe citarse como referencia de mercado." :
+      "Estadística de referencia: calculada sobre la evidencia indicada en cada fila. Las categorías A–C son precio contractual; D es estimación por baja global; E es precio de proyecto."}</div>`;
+
+    document.querySelector("#tabla-stats tbody").innerHTML = (d.statistics || []).map((s) =>
+      `<tr><td>${IM.esc(s.scope)}</td><td>${s.scope === "ccaa" ? IM.esc(IM.ccaa(s.territory_code)) : IM.esc(s.territory_code || "España")}</td>
+       <td>${IM.cat(s.evidence_category)}</td><td class="im-small">${IM.esc(IM.tipo(s.price_type))}</td>
+       <td class="im-tabla-num">${IM.num(s.n_obs, 0)}</td><td class="im-tabla-num">${IM.num(s.n_contracts, 0)}</td>
+       <td class="im-tabla-num">${IM.eur(s.p25)}</td><td class="im-tabla-num">${IM.eur(s.median)}</td><td class="im-tabla-num">${IM.eur(s.p75)}</td>
+       <td class="im-tabla-num">${IM.eur(s.min)}</td><td class="im-tabla-num">${IM.eur(s.max)}</td></tr>`).join("");
+
+    const [hist, geo] = await Promise.all([
+      IM.api("/api/v1/prices/history?item_id=" + encodeURIComponent(id)),
+      IM.api("/api/v1/prices/geography?item_id=" + encodeURIComponent(id) + "&level=ccaa"),
+    ]);
+    document.querySelector("#tabla-hist tbody").innerHTML = (hist.data || []).map((h) =>
+      `<tr><td>${IM.esc(h.period)}</td><td class="im-tabla-num">${IM.num(h.n_obs, 0)}</td><td class="im-tabla-num">${IM.num(h.n_contracts, 0)}</td>
+       <td class="im-tabla-num">${IM.eur(h.median)}</td><td class="im-tabla-num">${IM.eur(h.p25)}</td><td class="im-tabla-num">${IM.eur(h.p75)}</td></tr>`).join("") ||
+      '<tr><td colspan="6" class="im-small">Sin serie temporal.</td></tr>';
+    document.querySelector("#tabla-geo tbody").innerHTML = (geo.data || []).map((g) =>
+      `<tr><td>${IM.esc(IM.ccaa(g.territory_code))}</td><td class="im-tabla-num">${IM.num(g.n_obs, 0)}</td><td class="im-tabla-num">${IM.num(g.n_contracts, 0)}</td>
+       <td class="im-tabla-num">${IM.eur(g.median)}</td><td class="im-tabla-num">${IM.eur(g.p25)}</td><td class="im-tabla-num">${IM.eur(g.p75)}</td></tr>`).join("") ||
+      '<tr><td colspan="6" class="im-small">Sin desglose territorial con muestra.</td></tr>';
+
+    document.querySelector("#tabla-obs tbody").innerHTML = (d.observations_sample || []).map((o) =>
+      `<tr><td class="im-tabla-num">${IM.eur(o.price, 4)}</td><td class="im-mono">${IM.esc(o.unit || "—")}</td>
+       <td class="im-tabla-num">${IM.num(o.quantity, 2)}</td><td>${IM.cat(o.evidence_category)}</td>
+       <td class="im-small">${IM.esc(IM.tipo(o.price_type))}</td><td class="im-no-wrap">${IM.fecha(o.economic_date || o.award_date)}</td>
+       <td><a class="nz-enlace" href="proyecto.html?id=${encodeURIComponent(o.contract_id)}">${IM.esc(o.contract_title || o.contract_id)}</a></td>
+       <td class="im-small">${IM.esc(o.method || "—")}</td>
+       <td><a class="nz-enlace" href="/api/v1/evidence/${o.id}" target="_blank" rel="noopener">ver</a></td></tr>`).join("") ||
+      '<tr><td colspan="9" class="im-small">Sin observaciones de muestra.</td></tr>';
+  } catch (e) { IM.error(aviso, e); }
+})();
+</script>
+</body>
+</html>

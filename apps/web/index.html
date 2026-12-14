@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InfraMetrics · Observatorio nacional de precios de ingeniería y construcción</title>
+<meta name="description" content="Base de datos histórica y trazable de precios de obra pública en España: presupuestos BC3, adjudicaciones y evidencia documental.">
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+
+  <section class="im-hero">
+    <p class="nz-rotulo">Observatorio nacional de precios reales</p>
+    <h1 class="nz-h1">Cuánto cuesta de verdad construir en España</h1>
+    <p class="nz-p">Precios unitarios extraídos de presupuestos oficiales de licitación (BC3), normalizados por familia y
+      trazados hasta el expediente, el documento y la página o registro de origen. Cada cifra dice qué es: proyecto,
+      contractual, reconstruido o estimado.</p>
+    <form class="im-buscador" action="buscar.html" method="get">
+      <input class="nz-input" type="search" name="q" placeholder="hormigón HA-30, tubería fundición DN300, excavación en roca…" aria-label="Buscar concepto">
+      <button class="nz-btn" type="submit">Buscar precios</button>
+    </form>
+    <div class="nz-acciones">
+      <a class="nz-btn nz-btn--sec" href="auditor.html">Auditar un presupuesto BC3</a>
+      <a class="nz-btn nz-btn--sec" href="proyectos.html">Explorar expedientes</a>
+      <a class="nz-btn nz-btn--fantasma" href="api.html">API y MCP</a>
+    </div>
+  </section>
+
+  <section aria-label="Cifras del observatorio">
+    <div class="nz-kpis" id="kpis">
+      <div><span class="im-kpi-et">Cargando…</span><span class="im-kpi-v">—</span></div>
+    </div>
+  </section>
+
+  <div class="im-sep"></div>
+
+  <section class="im-grid im-3">
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Buscador de precios</h2></div>
+      <div class="nz-bloque__cuerpo">
+        <p class="nz-p nz-p--suave">Estadísticas por concepto normalizado: mediana, rango intercuartílico, muestras,
+          proyectos independientes y categoría de evidencia.</p>
+        <a class="nz-enlace" href="buscar.html">Ir al buscador</a>
+      </div>
+    </article>
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Auditor de presupuestos</h2></div>
+      <div class="nz-bloque__cuerpo">
+        <p class="nz-p nz-p--suave">Sube un BC3 y compáralo con el mercado histórico: desviaciones, impacto económico y Pareto.</p>
+        <a class="nz-enlace" href="auditor.html">Auditar presupuesto</a>
+      </div>
+    </article>
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Trazabilidad</h2></div>
+      <div class="nz-bloque__cuerpo">
+        <p class="nz-p nz-p--suave">Cada observación enlaza al expediente PLACSP y al documento original con su hash SHA-256.</p>
+        <a class="nz-enlace" href="metodologia.html">Metodología y evidencias</a>
+      </div>
+    </article>
+  </section>
+
+  <section class="im-grid im-2" style="margin-top:var(--nz-e-5)">
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Categorías de evidencia</h2></div>
+      <div class="nz-bloque__cuerpo">
+        <div class="nz-pila" id="categorias">
+          <p class="nz-p nz-p--suave">Cargando…</p>
+        </div>
+      </div>
+    </article>
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Cobertura por año</h2></div>
+      <div class="nz-bloque__cuerpo">
+        <div class="im-scroll"><table class="nz-tabla" id="tabla-anios"><thead><tr><th>Año</th><th>Expedientes</th><th>Adjudicados</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </article>
+  </section>
+
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>
+(async function () {
+  IM.init("index.html");
+  try {
+    const [h, cov, q] = await Promise.all([IM.api("/api/v1/health"), IM.api("/api/v1/coverage"), IM.api("/api/v1/quality")]);
+    const c = h.counts || {};
+    const cat = (q.observations_by_category || []);
+    const totalObs = cat.reduce((a, b) => a + (b.n || 0), 0);
+    document.getElementById("kpis").innerHTML = [
+      ["Expedientes", IM.num(c.contracts, 0)],
+      ["Documentos", IM.num(c.documents, 0)],
+      ["Conceptos", IM.num(c.items, 0)],
+      ["Observaciones", IM.num(totalObs, 0)],
+    ].map(([et, v]) => `<div><span class="im-kpi-et">${et}</span><span class="im-kpi-v">${v}</span></div>`).join("");
+    document.getElementById("categorias").innerHTML = cat.length ? cat.map((x) =>
+      `<div class="nz-fila" style="align-items:center;gap:var(--nz-e-3)">
+         ${IM.cat(x.evidence_category)}
+         <span class="nz-p" style="flex:1">${IM.esc(IM.EV[x.evidence_category] || "")} <span class="im-small">· ${IM.esc(IM.tipo(x.price_type))}</span></span>
+         <span class="im-tabla-num">${IM.num(x.n, 0)}</span>
+         <span class="im-small im-tabla-num">${IM.num(x.pct, 1)} %</span>
+       </div>`).join("") : '<p class="nz-p nz-p--suave">Aún no hay observaciones.</p>';
+    const tb = document.querySelector("#tabla-anios tbody");
+    tb.innerHTML = (cov.by_year || []).map((y) =>
+      `<tr><td>${IM.esc(y.year)}</td><td class="im-tabla-num">${IM.num(y.n, 0)}</td><td class="im-tabla-num">${IM.num(y.awarded, 0)}</td></tr>`).join("") ||
+      '<tr><td colspan="3" class="im-small">Sin datos</td></tr>';
+  } catch (e) {
+    IM.error(document.getElementById("kpis"), e);
+  }
+})();
+</script>
+</body>
+</html>

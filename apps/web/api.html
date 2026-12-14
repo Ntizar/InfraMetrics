@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API y MCP · InfraMetrics</title>
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+  <p class="nz-rotulo">Interoperabilidad</p>
+  <h1 class="nz-h1">API REST y servidor MCP</h1>
+  <p class="nz-p">Todo lo que ves en la web sale de la API v1. El servidor MCP expone las mismas consultas a agentes
+    compatibles (Hermes, Claude Desktop, etc.) mediante JSON-RPC 2.0 sobre stdio.</p>
+  <div class="nz-acciones" style="margin:var(--nz-e-4) 0">
+    <a class="nz-btn" href="/api/docs" target="_blank" rel="noopener">Documentación OpenAPI</a>
+    <a class="nz-btn nz-btn--sec" href="/api/openapi.json" target="_blank" rel="noopener">openapi.json</a>
+  </div>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Endpoints REST (v1)</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla">
+        <thead><tr><th>Método</th><th>Ruta</th><th>Qué devuelve</th></tr></thead>
+        <tbody>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/health</td><td>Estado y recuentos reales de la base.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/items?q=&amp;family=&amp;unit=&amp;limit=&amp;offset=</td><td>Buscador de conceptos con estadística nacional.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/items/{id}</td><td>Ficha: atributos, estadísticas, muestra de observaciones, alias.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/families</td><td>Familias taxonómicas con recuento.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/prices?item_id=&amp;category=&amp;price_type=&amp;province=&amp;year_from=</td><td>Observaciones de precio con trazabilidad.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/prices/statistics</td><td>Estadística por concepto/ámbito/evidencia.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/prices/history?item_id=&amp;granularity=year|quarter|month</td><td>Serie temporal nominal.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/prices/geography?item_id=&amp;level=ccaa|provincia</td><td>Comparativa territorial (solo con muestra).</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/projects · /api/v1/contracts</td><td>Explorador de expedientes de obra (filtros q, province, year, status, min/max budget).</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/contracts/{id}</td><td>Detalle: lotes, adjudicaciones, documentos, partidas, geografía.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/companies · /{id}</td><td>Empresas adjudicatarias y ficha (sin deducir márgenes).</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/authorities · /{id}</td><td>Organismos contratantes y ficha.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/sources · /api/v1/coverage · /api/v1/quality</td><td>Fuentes, cobertura y calidad.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/evidence/{observation_id}</td><td>Cadena de evidencia hasta el fragmento original.</td></tr>
+          <tr><td class="im-mono">POST</td><td class="im-mono">/api/v1/budgets/analyze</td><td>Auditor: acepta JSON <code>{items:[]}</code> o multipart con un BC3/ZIP. No guarda el fichero.</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/benchmarks</td><td>Indicadores agregados (estado real: pendiente de denominadores).</td></tr>
+          <tr><td class="im-mono">GET</td><td class="im-mono">/api/v1/jobs · /api/v1/admin/stats</td><td>Cola de trabajos y observabilidad (admin con token opcional).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Herramientas MCP</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <p class="nz-p nz-p--suave">19 herramientas, esquema de entrada estricto y respuesta con filtros, muestra, categoría
+        de evidencia y advertencias. Arranque: <code>python apps/mcp/server.py</code> (transporte stdio).</p>
+      <div class="nz-fila" id="tools" style="gap:var(--nz-e-2)"></div>
+      <h3 class="nz-h3" style="margin-top:var(--nz-e-4)">Conectar desde Hermes</h3>
+      <p class="nz-p">Añade el servidor a la configuración MCP de Hermes apuntando al intérprete del venv y a
+        <code>apps/mcp/server.py</code>, con la variable <code>INFRAMETRICS_DB</code> apuntando a la base de datos:</p>
+      <pre class="im-mono" style="white-space:pre-wrap;border:1px solid var(--nz-line);padding:var(--nz-e-3)">
+{
+  "mcpServers": {
+    "inframetrics": {
+      "command": "/home/nan/.local/share/infra-venv/bin/python",
+      "args": ["/home/nan/Projects/InfraMetrics/apps/mcp/server.py"],
+      "env": {"INFRAMETRICS_DB": "/home/nan/data/inframetrics/inframetrics.db"}
+    }
+  }
+}</pre>
+      <p class="nz-p nz-p--suave">Prueba rápida sin agente: <code>echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python apps/mcp/server.py</code></p>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Ejemplo de respuesta</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <pre class="im-mono" style="white-space:pre-wrap;border:1px solid var(--nz-line);padding:var(--nz-e-3)">GET /api/v1/items/IM-22701d1c55
+
+{
+  "item": {"id": "IM-22701d1c55", "name": "Hormigón HA-30 bombeado [m3]", "family": "hormigones", "unit": "m3", …},
+  "statistics": [{"scope": "nacional", "evidence_category": "E", "price_type": "project_unit_price",
+                  "n_obs": 1, "n_contracts": 1, "median": 230.62, …}],
+  "observations_sample": [{"price": 230.62, "evidence_category": "E", "contract_id": "placsp:nif_…", …}],
+  "meta": {"aviso": "Estadística de evidencia E…", "generated_at": "…"}
+}</pre>
+      <p class="nz-p nz-p--suave">Toda respuesta incluye filtros aplicados, muestra, tipo de precio y advertencias: un precio
+        estimado (D) nunca se presenta como observado (A/B).</p>
+    </div>
+  </section>
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>
+IM.init("api.html");
+(async function () {
+  const box = document.getElementById("tools");
+  try {
+    const meta = await IM.api("/api/v1/meta");
+    // La lista de herramientas MCP se mantiene también en /api/v1/mcp/tools si existe; si no, se muestra la conocida.
+    const tools = ["search_items","get_item","get_price_statistics","get_price_history","compare_regions","compare_projects","get_company_profile","get_authority_profile","get_contract_details","get_price_evidence","search_projects","get_material_prices","get_labor_prices","get_machinery_prices","get_infrastructure_cost_benchmarks","get_data_coverage","get_data_quality","list_sources","analyze_budget"];
+    box.innerHTML = tools.map((t) => `<span class="im-tag">${IM.esc(t)}</span>`).join("");
+  } catch (e) { box.textContent = "API no disponible."; }
+})();
+</script>
+</body>
+</html>

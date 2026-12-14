@@ -1,0 +1,221 @@
+/* =====================================================================
+   AURORA · PANEL v11  —  dashboards, CRM y ERP
+   Se carga DESPUÉS de aurora.css. No duplica nada: usa sus tokens.
+   9 Patrones · 1 Armazón · 1 Tabla densa · 1 Ficha · 1 Diálogo
+   ===================================================================== */
+
+/* --------------------------------------------------------- ARMAZÓN */
+/* Barra superior + lateral + área. En móvil el lateral desaparece
+   y manda la .nz-barra inferior del núcleo. */
+.nz-panel{
+  min-height:100vh;
+  display:grid;
+  grid-template-rows:auto 1fr;
+}
+.nz-panel__lateral{
+  display:none;
+  border-right:1px solid var(--nz-line);
+  padding:var(--nz-e-3) 0 var(--nz-e-6);
+  overflow-y:auto;
+}
+.nz-panel__area{min-width:0;padding:var(--nz-e-4)}
+@media(min-width:980px){
+  .nz-panel{grid-template-columns:236px 1fr}
+  .nz-panel > .nz-cab{grid-column:1 / -1}
+  .nz-panel__lateral{display:block}
+  .nz-panel__area{padding:var(--nz-e-6)}
+}
+
+/* Navegación lateral */
+.nz-lateral__grupo{
+  margin:0;padding:var(--nz-e-5) var(--nz-e-4) 6px;
+  font-family:var(--nz-mono);font-size:10px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--nz-text-3);
+}
+.nz-lateral__enlace{
+  display:flex;align-items:center;gap:10px;
+  min-height:38px;padding:0 var(--nz-e-4);
+  font-size:var(--nz-t-15);color:var(--nz-text-2);
+  border-left:2px solid transparent;
+  transition:background var(--nz-mov),color var(--nz-mov)
+}
+.nz-lateral__enlace:hover{background:var(--nz-line-suave);color:var(--nz-text)}
+.nz-lateral__enlace[aria-current]{color:var(--nz-text);border-left-color:var(--nz-accent);background:var(--nz-line-suave);font-weight:650}
+.nz-lateral__enlace svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;flex:0 0 auto}
+
+/* Cabecera de página dentro del área */
+.nz-titulo-pagina{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--nz-e-4);flex-wrap:wrap;padding-bottom:var(--nz-e-3)}
+.nz-migas{display:flex;gap:6px;margin:0 0 2px;font-family:var(--nz-mono);font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--nz-text-3)}
+.nz-migas a:hover{color:var(--nz-text)}
+
+/* ------------------------------------------------------ BLOQUES */
+.nz-bloque{border:1px solid var(--nz-line);background:var(--nz-bg);min-width:0}
+.nz-bloque__cab{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--nz-e-3);
+  padding:var(--nz-e-3) var(--nz-e-4);border-bottom:1px solid var(--nz-line-suave)
+}
+.nz-bloque__cab h2,.nz-bloque__cab h3{margin:0;font-size:var(--nz-t-13);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.nz-bloque__cuerpo{padding:var(--nz-e-4)}
+.nz-bloque__cuerpo--suelto{padding:0;overflow-x:auto}
+
+/* KPIs en tira */
+.nz-kpis{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--nz-line)}
+.nz-kpis > *{
+  padding:var(--nz-e-3) var(--nz-e-4);
+  border-right:1px solid var(--nz-line-suave);
+  border-bottom:1px solid var(--nz-line-suave);min-width:0
+}
+.nz-kpis > *:nth-child(2n){border-right:0}
+.nz-kpis > *:nth-last-child(-n+2){border-bottom:0}
+@media(min-width:760px){
+  .nz-kpis{grid-template-columns:repeat(4,1fr)}
+  .nz-kpis > *{border-bottom:0}
+  .nz-kpis > *:nth-child(2n){border-right:1px solid var(--nz-line-suave)}
+  .nz-kpis > *:last-child{border-right:0}
+}
+
+/* ------------------------------------------------ HERRAMIENTAS */
+.nz-herramientas{
+  display:flex;align-items:center;gap:var(--nz-e-2);flex-wrap:wrap;
+  padding:var(--nz-e-3) var(--nz-e-4);border-bottom:1px solid var(--nz-line-suave)
+}
+.nz-busca{
+  display:flex;align-items:center;gap:8px;flex:1 1 190px;min-width:0;
+  height:38px;padding:0 10px;border:1px solid var(--nz-line);border-radius:var(--nz-r-1);
+  background:var(--nz-surface);color:var(--nz-text-2)
+}
+.nz-busca input{
+  flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:14px;color:var(--nz-text)
+}
+.nz-busca:focus-within{border-color:var(--nz-accent);box-shadow:inset 0 0 0 1px var(--nz-accent)}
+.nz-busca svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;flex:0 0 auto}
+
+/* Filtro seleccionable */
+.nz-filtro{
+  display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;
+  border:1px solid var(--nz-line);border-radius:var(--nz-r-1);background:transparent;
+  font-size:var(--nz-t-13);font-weight:600;cursor:pointer;white-space:nowrap;
+  transition:background var(--nz-mov),color var(--nz-mov)
+}
+.nz-filtro:hover{background:var(--nz-line-suave)}
+.nz-filtro[aria-pressed="true"]{background:var(--nz-text);color:var(--nz-bg);border-color:var(--nz-text)}
+.nz-filtro__n{
+  font-family:var(--nz-mono);font-size:10px;padding:1px 4px;
+  background:var(--nz-line-suave);color:var(--nz-text-2)
+}
+.nz-filtro[aria-pressed="true"] .nz-filtro__n{background:var(--nz-bg);color:var(--nz-text)}
+
+/* ------------------------------------------------- TABLA DENSA */
+/* Para ERP: filas de 36px, cabecera fija, acciones al pasar. */
+.nz-rejilla{width:100%;border-collapse:collapse;font-size:var(--nz-t-13)}
+.nz-rejilla th{
+  position:sticky;top:0;z-index:2;background:var(--nz-bg);
+  text-align:left;padding:8px 10px;border-bottom:1px solid var(--nz-line);
+  font-family:var(--nz-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--nz-text-2);font-weight:500;white-space:nowrap
+}
+.nz-rejilla td{
+  padding:8px 10px;border-bottom:1px solid var(--nz-line-suave);
+  white-space:nowrap;vertical-align:middle
+}
+.nz-rejilla tbody tr{cursor:default}
+.nz-rejilla tbody tr:hover td{background:var(--nz-line-suave)}
+.nz-rejilla tr[aria-selected="true"] td{background:var(--nz-line-suave);box-shadow:inset 2px 0 0 var(--nz-accent)}
+.nz-rejilla .nz-num{text-align:right;font-family:var(--nz-mono);font-variant-numeric:tabular-nums}
+.nz-rejilla .nz-celda-fuerte{font-weight:650}
+.nz-rejilla .nz-celda-suave{color:var(--nz-text-2)}
+.nz-accion-fila{opacity:0;transition:opacity var(--nz-mov)}
+.nz-rejilla tr:hover .nz-accion-fila,.nz-rejilla tr:focus-within .nz-accion-fila{opacity:1}
+@media(hover:none){.nz-accion-fila{opacity:1}}
+
+/* Selección masiva */
+.nz-seleccion{
+  display:none;align-items:center;gap:var(--nz-e-3);
+  padding:8px var(--nz-e-4);background:var(--nz-text);color:var(--nz-bg);
+  font-size:var(--nz-t-13);font-weight:600
+}
+.nz-seleccion[data-visible]{display:flex}
+.nz-seleccion .nz-btn--fantasma{--_fg:var(--nz-bg)}
+.nz-seleccion .nz-btn--fantasma:hover{background:rgba(127,127,127,.28)}
+
+/* Estado en píldora */
+.nz-estado{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:1px 8px;border:1px solid currentColor;border-radius:var(--nz-r-full);
+  font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap
+}
+.nz-estado::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.nz-estado--ok{color:var(--nz-verde)}
+.nz-estado--ojo{color:var(--nz-naranja)}
+.nz-estado--error{color:var(--nz-rojo)}
+.nz-estado--neutro{color:var(--nz-text-2)}
+
+/* Paginación */
+.nz-paginacion{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--nz-e-3);
+  padding:var(--nz-e-3) var(--nz-e-4);border-top:1px solid var(--nz-line-suave);
+  font-size:var(--nz-t-13);color:var(--nz-text-2)
+}
+
+/* ------------------------------------------------- MAESTRO-DETALLE */
+.nz-maestro{display:grid;grid-template-columns:1fr;min-width:0}
+.nz-maestro > *{min-width:0}
+.nz-maestro > div{overflow-x:auto}
+@media(min-width:1100px){.nz-maestro{grid-template-columns:1.55fr .85fr}}
+.nz-ficha{
+  border-left:1px solid var(--nz-line);
+  padding:var(--nz-e-5);background:var(--nz-surface);
+  display:flex;flex-direction:column;gap:var(--nz-e-4);min-width:0
+}
+.nz-ficha__cab{display:flex;align-items:center;gap:var(--nz-e-3)}
+.nz-ficha__avatar{
+  width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;
+  background:var(--nz-text);color:var(--nz-bg);font-weight:800;font-size:var(--nz-t-15)
+}
+.nz-ficha__dato{display:flex;justify-content:space-between;gap:var(--nz-e-3);
+  padding:9px 0;border-bottom:1px solid var(--nz-line-suave);font-size:var(--nz-t-15)}
+.nz-ficha__dato span:first-child{font-family:var(--nz-mono);font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--nz-text-2);padding-top:3px}
+.nz-ficha__dato span:last-child{font-weight:650;text-align:right}
+
+/* ------------------------------------------------------ DIÁLOGO */
+.nz-dialogo{
+  border:1px solid var(--nz-line);background:var(--nz-bg);color:var(--nz-text);
+  padding:0;width:min(520px,calc(100% - 32px));max-height:calc(100dvh - 64px)
+}
+.nz-dialogo::backdrop{background:rgba(11,11,12,.5)}
+.nz-dialogo__cab{display:flex;align-items:center;justify-content:space-between;gap:var(--nz-e-3);
+  padding:var(--nz-e-4);border-bottom:1px solid var(--nz-line)}
+.nz-dialogo__cab h2{margin:0;font-size:var(--nz-t-17);font-weight:700}
+.nz-dialogo__cuerpo{padding:var(--nz-e-4);display:grid;gap:var(--nz-e-4);overflow-y:auto}
+.nz-dialogo__pie{display:flex;gap:var(--nz-e-2);justify-content:flex-end;
+  padding:var(--nz-e-3) var(--nz-e-4);border-top:1px solid var(--nz-line-suave)}
+
+/* Columna de rejilla reutilizable */
+.nz-cols-2{display:grid;gap:var(--nz-e-4)}
+.nz-cols-3{display:grid;gap:var(--nz-e-4)}
+@media(min-width:760px){
+  .nz-cols-2{grid-template-columns:1fr 1fr}
+  .nz-cols-3{grid-template-columns:repeat(3,1fr)}
+}
+.nz-ancho{grid-column:1 / -1}
+
+/* ----------------------------------------------------- GRÁFICOS */
+/* Tres formas, sin librería. Los datos se pasan en el HTML. */
+.nz-grafico{display:block;width:100%;height:clamp(90px,20vw,132px);overflow:visible}
+.nz-grafico path{fill:none;stroke:var(--nz-accent);stroke-width:2;stroke-linejoin:miter}
+.nz-grafico .nz-grafico__area{fill:color-mix(in srgb,var(--nz-accent),transparent 88%);stroke:none}
+.nz-grafico circle{fill:var(--nz-accent-2);stroke:none}
+
+.nz-barras{display:flex;align-items:flex-end;gap:5px;height:118px}
+.nz-barras span{flex:1;min-width:2px;height:var(--h,0%);background:var(--nz-accent);transition:height .3s}
+.nz-barras span:nth-child(even){background:color-mix(in srgb,var(--nz-accent),transparent 58%)}
+
+.nz-anillo{
+  --v:0;position:relative;width:92px;height:92px;border-radius:50%;flex:0 0 auto;
+  background:conic-gradient(var(--nz-accent) calc(var(--v) * 1%),var(--nz-line-suave) 0);
+  display:grid;place-items:center
+}
+.nz-anillo::before{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--nz-bg)}
+.nz-anillo b{position:relative;font-size:var(--nz-t-17);font-variant-numeric:tabular-nums}

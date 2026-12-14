@@ -1,0 +1,119 @@
+# InfraMetrics
+
+**Observatorio nacional de precios reales de ingeniería y construcción** (nombre interno en la
+especificación original: *PrecioObra*).
+
+Base de datos histórica, geográfica y auditable de precios unitarios de obra pública en España,
+construida a partir de datos públicos: licitaciones de la Plataforma de Contratación del Sector
+Público (PLACSP), presupuestos BC3 (FIEBDC-3), adjudicaciones y documentos de proyecto.
+
+Responde, con trazabilidad hasta el documento original, a:
+
+> ¿Cuánto cuesta realmente construir cualquier infraestructura en España, en cada territorio, en
+> cada momento y bajo qué condiciones contractuales?
+
+## Estado real (2026-12-14)
+
+| Bloque | Estado |
+|---|---|
+| Descubrimiento PLACSP (ATOM + ZIP mensual) | ✅ 8.737 expedientes de obra en BD, 82.263 documentos referenciados |
+| Descarga de BC3 y extracción FIEBDC-3 | ✅ en marcha por lotes (ver `PROGRESS.md` para el último recuento) |
+| Normalización determinista v1 | ✅ familias, atributos técnicos, código canónico, ID `IM-…` |
+| Reconstrucción contractual (baja global) | ✅ marcada como **D** (estimación) hasta tener oferta/certificación |
+| Estadística (nacional/CCAA/provincia/año) | ✅ medianas, cuantiles, n obs, n proyectos |
+| API REST (OpenAPI) | ✅ `http://127.0.0.1:8788/api/v1/…`, docs en `/api/docs` |
+| Servidor MCP (stdio, 19 herramientas) | ✅ probado extremo a extremo |
+| Web (Aurora v11, 8 páginas) | ✅ servida por la propia API en `/` |
+| Auditor de presupuestos (BC3/JSON) | ✅ `/api/v1/budgets/analyze` y página `auditor.html` |
+| Pruebas | ✅ `python -m unittest discover -s tests` (9 pruebas) |
+| Automatización (cron) | ⏳ pendiente de instalar (scripts listos: `scripts/bulk_bc3.sh`, `scripts/run_pipeline.py`) |
+| Web pública / despliegue externo | ⏳ no autorizado aún; corre en `127.0.0.1:8788` de la VM |
+
+## Arquitectura
+
+```
+PLACSP ATOM / ZIP ──► connectors/placsp.py ──► workers/discovery.py ──► SQLite (FTS5)
+PLACSP ficha HTML ──► connectors/placsp_detalle.py ──┘
+documentos ──► workers/download.py (SHA-256, dedup) ──► workers/extraction.py (parsers/bc3.py)
+             ──► workers/normalization.py (taxonomy/) ──► workers/reconstruction.py
+             ──► workers/statistics.py ──► core/queries.py ──► apps/api (FastAPI) · apps/mcp · apps/web
+```
+
+- **Almacén**: SQLite en `~/data/inframetrics/inframetrics.db` (WAL). Esquema en
+  `database/schemas/001_init.sql`, preparado para migrar a PostgreSQL/PostGIS.
+- **Blobs**: `~/data/inframetrics/blobs/` deduplicados por SHA-256; se borran tras extraer para
+  ahorrar disco (el documento sigue referenciado por URL + hash).
+- **Vocabulario**: ver `DATA_DICTIONARY.md`; método y evidencias, `METHODOLOGY.md`.
+
+## Instalación rápida
+
+```bash
+# venv ya creado en la VM:
+PY=~/.local/share/infra-venv/bin/python
+
+# 1) base de datos + ingesta de obra desde el feed vigente
+$PY scripts/ingest_placsp.py <ruta.atom|ruta.zip> --only-construction
+
+# 2) pipeline (descarga BC3, extrae, normaliza, reconstruye, estadística)
+$PY scripts/run_pipeline.py --download-limit 12 --doc-types presupuesto_bc3 --purge
+
+# 3) API + web
+bash scripts/serve.sh          # http://127.0.0.1:8788
+
+# 4) MCP (stdio)
+INFRAMETRICS_DB=~/data/inframetrics/inframetrics.db $PY apps/mcp/server.py
+
+# 5) pruebas
+$PY -m unittest discover -s tests -v
+```
+
+Variables: `INFRAMETRICS_DB`, `INFRAMETRICS_DATA_DIR`, `INFRAMETRICS_API_PORT`,
+`INFRAMETRICS_RATE_LIMIT`, `INFRAMETRICS_ADMIN_TOKEN`. Secretos solo en `.env` (ver `.env.example`).
+
+## API y MCP
+
+- OpenAPI: `/api/docs` · JSON: `/api/v1/health`, `/api/v1/items`, `/api/v1/items/{id}`,
+  `/api/v1/prices`, `/api/v1/prices/statistics`, `/api/v1/prices/history`,
+  `/api/v1/prices/geography`, `/api/v1/projects`, `/api/v1/contracts/{id}`, `/api/v1/companies`,
+  `/api/v1/authorities`, `/api/v1/sources`, `/api/v1/coverage`, `/api/v1/quality`,
+  `/api/v1/evidence/{id}`, `POST /api/v1/budgets/analyze`.
+- MCP: `apps/mcp/server.py` (JSON-RPC 2.0 sobre stdio, protocolo `2024-11-05`), 19 herramientas:
+  `search_items`, `get_item`, `get_price_statistics`, `get_price_history`, `compare_regions`,
+  `compare_projects`, `get_company_profile`, `get_authority_profile`, `get_contract_details`,
+  `get_price_evidence`, `search_projects`, `get_material_prices`, `get_labor_prices`,
+  `get_machinery_prices`, `get_infrastructure_cost_benchmarks`, `get_data_coverage`,
+  `get_data_quality`, `list_sources`, `analyze_budget`.
+- Ejemplo de configuración MCP para Hermes en `docs/OPERACION.md`.
+
+## Documentación
+
+- `PROGRESS.md` — estado vivo, decisiones, cómo continuar desde otra sesión.
+- `ARCHITECTURE.md` — módulos, flujo de datos, esquema, decisiones técnicas.
+- `SOURCES.md` — fuentes, licencias, condiciones de reutilización y limitaciones.
+- `METHODOLOGY.md` — modelo de precios, categorías de evidencia, estadística, sesgos.
+- `DATA_DICTIONARY.md` — tablas, campos y códigos.
+- `QUALITY.md` — comprobaciones y métricas reales.
+- `SECURITY.md`, `LICENSES.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/OPERACION.md`.
+- `AGENTS.md` — instrucciones permanentes para futuros agentes.
+
+## Limitaciones conocidas
+
+- Normalización **determinista v1**: sin capa semántica ni validación humana todavía; parte de las
+  partidas cae en «varios» (confianza baja). No usar esas como referencia de mercado.
+- Corpus inicial centrado en 2026 (ZIP mensual + feed vigente). El backfill 2018–2025 se hace por
+  lotes con `scripts/ingest_placsp.py` sobre los ZIP históricos.
+- La baja económica se calcula como adjudicación/licitación solo con alcance comparable y se
+  etiqueta **D** (estimación) hasta disponer de oferta con precios unitarios o certificación.
+- Sin extracción aún de certificaciones, modificados y liquidaciones (poblarán A/B).
+- Indicadores €/km, €/m², €/hab-eq: requieren denominadores de proyecto; no se publican sin
+  evidencia (`/api/v1/benchmarks` devuelve el estado real).
+- Un único nodo (VM de 2 vCPU, 3,9 GB RAM, sin sudo). El procesamiento es incremental por lotes.
+
+## Contribuir / continuar
+
+Lee `AGENTS.md` y `PROGRESS.md`. Regla de oro: **sin prueba no se declara hecho**; no se inventan
+fuentes, precios, documentos ni métricas.
+
+---
+
+Hecho con ❤️ por David Antizar

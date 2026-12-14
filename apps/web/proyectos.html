@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorador de expedientes · InfraMetrics</title>
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+  <p class="nz-rotulo">Explorador de proyectos y expedientes</p>
+  <h1 class="nz-h1">Obras públicas</h1>
+  <form class="im-filtros" id="form" style="margin:var(--nz-e-4) 0">
+    <label class="nz-campo"><span class="nz-campo__et">Texto</span><input class="nz-input" name="q" id="q" type="search" placeholder="título, órgano, expediente…"></label>
+    <label class="nz-campo"><span class="nz-campo__et">Año</span><select class="nz-select" name="year" id="year"><option value="">Todos</option></select></label>
+    <label class="nz-campo"><span class="nz-campo__et">Provincia</span><select class="nz-select" name="province" id="province"><option value="">Todas</option></select></label>
+    <div class="nz-acciones"><button class="nz-btn" type="submit">Filtrar</button></div>
+  </form>
+  <p class="im-small" id="resumen">Cargando…</p>
+  <div class="im-scroll">
+    <table class="nz-tabla" id="tabla">
+      <thead><tr><th>Expediente</th><th>Proyecto</th><th>Órgano</th><th>Presupuesto</th><th>Adjudicación</th><th>Baja</th><th>Prov.</th><th>Fecha</th><th>Docs</th><th>Obs.</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="nz-acciones" style="margin-top:var(--nz-e-4)"><button class="nz-btn nz-btn--sec" id="mas" type="button" hidden>Más expedientes</button></div>
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>
+(async function () {
+  IM.init("proyectos.html");
+  const $ = (s) => document.querySelector(s);
+  let offset = 0; const LIMIT = 40;
+  const tb = $("#tabla tbody");
+  $("#q").value = IM.qp("q") || "";
+  try {
+    const cov = await IM.api("/api/v1/coverage");
+    const years = new Set();
+    (cov.by_year || []).forEach((y) => years.add(y.year));
+    $("#year").insertAdjacentHTML("beforeend", [...years].sort().reverse().map((y) => `<option>${IM.esc(y)}</option>`).join(""));
+    $("#year").value = IM.qp("year") || "";
+    $("#province").insertAdjacentHTML("beforeend", (cov.by_province || []).filter((p) => p.province_code)
+      .map((p) => `<option value="${IM.esc(p.province_code)}">${IM.esc(p.province_name || p.province_code)}</option>`).join(""));
+    $("#province").value = IM.qp("province") || "";
+  } catch (e) { /* filtros opcionales */ }
+  async function cargar(masDatos) {
+    const params = new URLSearchParams({ limit: LIMIT, offset });
+    const q = $("#q").value.trim(), y = $("#year").value, p = $("#province").value;
+    if (q) params.set("q", q);
+    if (y) params.set("year", y);
+    if (p) params.set("province", p);
+    try {
+      const r = await IM.api("/api/v1/projects?" + params.toString());
+      if (!masDatos) tb.innerHTML = "";
+      $("#resumen").textContent = r.total + " expedientes de obra · mostrando " + (offset + r.data.length);
+      tb.insertAdjacentHTML("beforeend", r.data.map((c) => {
+        const baja = c.award_coefficient != null ? (1 - c.award_coefficient) * 100 : null;
+        return `<tr>
+          <td class="im-mono">${IM.esc(c.folder_id)}</td>
+          <td><a class="nz-enlace" href="proyecto.html?id=${encodeURIComponent(c.id)}">${IM.esc((c.title || "").slice(0, 90))}${(c.title || "").length > 90 ? "…" : ""}</a></td>
+          <td class="im-small">${IM.esc((c.buyer_name || "").slice(0, 48))}</td>
+          <td class="im-tabla-num">${IM.eur(c.budget_amount, 0)}</td>
+          <td class="im-tabla-num">${IM.eur(c.award_amount, 0)}</td>
+          <td class="im-tabla-num">${baja == null ? "—" : IM.num(baja, 1) + " %"}</td>
+          <td class="im-small">${IM.esc(c.province_name || "—")}</td>
+          <td class="im-no-wrap">${IM.fecha(c.published_at)}</td>
+          <td class="im-tabla-num">${IM.num(c.n_docs, 0)}</td>
+          <td class="im-tabla-num">${IM.num(c.n_obs, 0)}</td>
+        </tr>`;
+      }).join(""));
+      offset += r.data.length;
+      $("#mas").hidden = offset >= r.total;
+    } catch (e) { IM.error($("#resumen"), e); }
+  }
+  $("#form").addEventListener("submit", (ev) => { ev.preventDefault(); offset = 0; cargar(false);
+    const u = new URL(location.href); const q = $("#q").value.trim();
+    if (q) u.searchParams.set("q", q); else u.searchParams.delete("q");
+    if ($("#year").value) u.searchParams.set("year", $("#year").value); else u.searchParams.delete("year");
+    if ($("#province").value) u.searchParams.set("province", $("#province").value); else u.searchParams.delete("province");
+    history.replaceState(null, "", u);
+  });
+  $("#mas").addEventListener("click", () => cargar(true));
+  await cargar(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+"""Suite de pruebas de InfraMetrics (unittest). Uso: python -m unittest discover -s tests -v"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+TMP = Path(tempfile.mkdtemp(prefix="inframetrics_test_"))
+os.environ["INFRAMETRICS_DB"] = str(TMP / "test.db")
+os.environ["INFRAMETRICS_DATA_DIR"] = str(TMP)
+
+from core.db import connect, init_db  # noqa: E402
+from core import queries  # noqa: E402
+from parsers import bc3  # noqa: E402
+from taxonomy import normalizer  # noqa: E402
+from workers import extraction, normalization, statistics  # noqa: E402
+
+FIXTURE = ROOT / "tests" / "fixtures" / "test_small.bc3"
+
+
+def setUpModule():
+    init_db()
+    con = connect()
+    con.execute("INSERT INTO sources(id,name) VALUES('test','Test')")
+    con.execute("INSERT INTO contracting_authorities(id,name) VALUES('b:1','Organismo de prueba')")
+    con.execute(
+        """INSERT INTO contracts(id, source_id, folder_id, title, status, contract_type, is_construction,
+               buyer_id, buyer_name, budget_amount, award_amount, award_coefficient, published_at,
+               province_code, ccaa_code)
+           VALUES('t:1','test','T-1','Prueba sintética de obra','adjudicada','obras',1,'b:1','Organismo de prueba',
+                  40500.0, 36450.0, 0.9, '2026-12-17','28','13')""")
+    cur = con.execute(
+        """INSERT INTO documents(contract_id, doc_type, title, url, format, status, path, sha256)
+           VALUES('t:1','presupuesto_bc3','BC3 sintético','https://example.invalid/t.bc3','bc3','ok',?, 'x')""",
+        (str(FIXTURE),))
+    doc_id = cur.lastrowid
+    out = extraction.extract_bc3_bytes(con, doc_id, "t:1", FIXTURE.read_bytes())
+    assert out["raw_items"] == 3, out
+    assert out["cuadra"], out
+    n = normalization.normalize_pendientes(con)
+    assert n["normalized"] == 3, n
+    normalization.sync_fts(con)
+    st = statistics.compute_statistics(con)
+    assert st["observaciones"] == 3, st
+    con.commit()
+    con.close()
+
+
+class TestNormalizer(unittest.TestCase):
+    def test_hormigon(self):
+        r = normalizer.normalize_item("Hormigon armado HA-30/B/20/IIa bombeado", "m3")
+        self.assertEqual(r["family"], "hormigones")
+        self.assertEqual(r["attributes"].get("resistencia"), "30")
+        self.assertTrue(r["attributes"].get("bombeado"))
+        self.assertEqual(r["unit"], "m3")
+
+    def test_tuberia(self):
+        r = normalizer.normalize_item("Tuberia de fundicion ductil DN300 PN16 instalada", "m")
+        self.assertEqual(r["family"], "tuberias")
+        self.assertEqual(r["attributes"].get("dn_mm"), 300)
+        self.assertEqual(r["attributes"].get("pn"), 16)
+        self.assertTrue(r["attributes"].get("instalacion"))
+        self.assertEqual(r["subfamily"], "fundicion")
+
+    def test_bituminosa(self):
+        r = normalizer.normalize_item("Mezcla bituminosa en caliente AC 22 SURF, e=8 cm", "m2")
+        self.assertEqual(r["family"], "mezclas_bituminosas")
+        self.assertEqual(r["attributes"].get("espesor_cm"), 8.0)
+        self.assertEqual(r["attributes"].get("mezcla"), "AC22")
+
+    def test_unidades(self):
+        self.assertEqual(normalizer.normalize_unit("m³"), "m3")
+        self.assertEqual(normalizer.normalize_unit("Ud"), "ud")
+        self.assertEqual(normalizer.normalize_unit("ml"), "m")
+        self.assertEqual(normalizer.normalize_unit("Toneladas"), "t")
+
+    def test_determinista(self):
+        a = normalizer.normalize_item("Zahorra artificial ZA-25", "m3")
+        b = normalizer.normalize_item("Zahorra artificial ZA-25", "m3")
+        self.assertEqual(a["item_id"], b["item_id"])
+
+
+class TestBC3(unittest.TestCase):
+    def test_parse_fixture(self):
+        b = bc3.parse_file(str(FIXTURE))
+        self.assertEqual(len(b.chapters()), 2)
+        self.assertEqual(set(b.budget_leaves()), {"C01.01", "C02.01", "C02.02"})
+        q = b.quantities()
+        self.assertAlmostEqual(q["C01.01"], 10.0)
+        self.assertAlmostEqual(b.concepts["C02.01"].price, 95.0)
+        self.assertEqual(b.concepts["C02.01"].date_iso, "2026-12-17")
+        self.assertIn("bombeado", b.concepts["C02.01"].text)
+
+    def test_capitulos_estructurales_sin_sufijo(self):
+        # Presto cita el capítulo en el árbol sin '#' aunque el concepto sea 'CAP.01#'
+        txt = ("~V|SOFT S.A.|FIEBDC-3/2002|Presto 8.71||ANSI|\r\n"
+               "~C|RAIZ##||PRESUPUESTO|0|170226|0|\r\n"
+               "~C|CAP.01#||CAPITULO 1|0|170226|0|\r\n"
+               "~C|P01|m3|Partida uno|10.5|170226|0|\r\n"
+               "~C|P02|ud|Partida dos|20|170226|0|\r\n"
+               "~D|RAIZ##|CAP.01\\1\\1\\|\r\n"
+               "~D|CAP.01#|P01\\1\\5\\P02\\1\\2\\|\r\n")
+        b = bc3.parse_bytes(txt.encode("cp1252"))
+        self.assertEqual(len(b.chapters()), 1)
+        self.assertEqual(set(b.budget_leaves()), {"P01", "P02"})
+        self.assertEqual(b.concepts["CAP.01#"].kind, "capitulo")
+
+    def test_consultas(self):
+        con = connect()
+        items = queries.list_items(con, q="hormigon")
+        self.assertGreaterEqual(len(items["data"]), 1)
+        item_id = items["data"][0]["id"]
+        detail = queries.get_item(con, item_id)
+        self.assertEqual(detail["n_observations"], 1)
+        self.assertEqual(queries.price_history(con, item_id)["data"][0]["period"], "2026")
+        geo = queries.price_geography(con, item_id, "ccaa")
+        self.assertEqual(geo["data"][0]["territory_name"], "Comunidad de Madrid")
+        rep = queries.analyze_budget(con, [{"description": "Hormigon HA-30 bombeado", "unit": "m3",
+                                            "quantity": 2, "unit_price": 120.0}], persist=False)
+        self.assertEqual(rep["resumen"]["n_partidas"], 1)
+        self.assertEqual(rep["partidas"][0]["mediana"], 95.0)
+        con.close()
+
+
+class TestAPIyMCP(unittest.TestCase):
+    def test_api(self):
+        from fastapi.testclient import TestClient
+        from apps.api.main import app
+        with TestClient(app) as c:
+            r = c.get("/api/v1/health")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json()["status"], "ok")
+            self.assertGreaterEqual(c.get("/api/v1/items?limit=5").json()["total"], 1)
+            self.assertGreaterEqual(c.get("/api/v1/projects").json()["total"], 1)
+            self.assertEqual(c.get("/api/v1/coverage").status_code, 200)
+            self.assertEqual(c.get("/api/v1/quality").status_code, 200)
+            self.assertEqual(c.get("/api/v1/sources").status_code, 200)
+            self.assertEqual(c.get("/api/v1/items/no-existe").status_code, 404)
+            r = c.post("/api/v1/budgets/analyze", json={"items": [
+                {"description": "Hormigon HA-30 bombeado", "unit": "m3", "quantity": 1, "unit_price": 100}]})
+            self.assertEqual(r.status_code, 200)
+            self.assertIn("partidas", r.json())
+
+    def test_mcp(self):
+        env = dict(os.environ)
+        proc = subprocess.Popen([sys.executable, str(ROOT / "apps/mcp/server.py")],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+        reqs = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+             "params": {"name": "search_items", "arguments": {"query": "hormigon"}}},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+             "params": {"name": "get_data_quality", "arguments": {}}},
+        ]
+        out, _ = proc.communicate("\n".join(json.dumps(x) for x in reqs) + "\n", timeout=60)
+        lines = [json.loads(l) for l in out.strip().splitlines() if l.strip()]
+        self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "inframetrics")
+        names = {t["name"] for t in lines[1]["result"]["tools"]}
+        self.assertIn("analyze_budget", names)
+        self.assertGreaterEqual(len(names), 19)
+        payload = json.loads(lines[2]["result"]["content"][0]["text"])
+        self.assertGreaterEqual(len(payload["data"]), 1)
+        payload = json.loads(lines[3]["result"]["content"][0]["text"])
+        self.assertIn("checks", payload)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,37 @@
+/* InfraMetrics · capa de maquetación mínima sobre Aurora v11 (solo geometría y espaciado). */
+.im-main{padding-top:var(--nz-e-5);padding-bottom:var(--nz-e-6)}
+.im-hero{display:grid;gap:var(--nz-e-4);padding:var(--nz-e-5) 0 var(--nz-e-3)}
+.im-buscador{display:flex;gap:var(--nz-e-2);flex-wrap:wrap}
+.im-buscador .nz-input{flex:1 1 240px}
+.im-grid{display:grid;gap:var(--nz-e-4);grid-template-columns:1fr}
+@media(min-width:900px){
+  .im-2{grid-template-columns:1fr 1fr}
+  .im-3{grid-template-columns:repeat(3,1fr)}
+  .im-2-3{grid-template-columns:1fr 2fr}
+}
+.im-scroll{overflow-x:auto;max-width:100%}
+.im-pie{padding:var(--nz-e-4) 0;border-top:1px solid var(--nz-line);margin-top:var(--nz-e-6);
+  color:var(--nz-text-2);font-size:var(--nz-t-13);display:flex;flex-wrap:wrap;gap:var(--nz-e-3);justify-content:space-between}
+.im-small{font-size:var(--nz-t-13);color:var(--nz-text-2)}
+.im-mono{font-family:var(--nz-mono);font-size:var(--nz-t-13);overflow-wrap:anywhere}
+.im-sep{height:1px;background:var(--nz-line);margin:var(--nz-e-5) 0}
+.im-filtros{display:grid;gap:var(--nz-e-3);grid-template-columns:1fr}
+@media(min-width:760px){.im-filtros{grid-template-columns:2fr 1fr 1fr}}
+.im-bloque{margin-bottom:var(--nz-e-4)}
+.im-ok{color:var(--nz-verde)}
+.im-malo{color:var(--nz-naranja)}
+.im-barra{position:relative;height:8px;background:var(--nz-line-suave);min-width:80px}
+.im-barra > i{position:absolute;inset:0 auto 0 0;background:var(--nz-accent-2)}
+.im-tabla-num{text-align:right;font-family:var(--nz-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.im-no-wrap{white-space:nowrap}
+.im-kpi-et{font-family:var(--nz-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--nz-text-2)}
+.im-kpi-v{display:block;font-size:clamp(18px,4.4vw,26px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.im-upload{border:1px dashed var(--nz-line);padding:var(--nz-e-5);display:grid;gap:var(--nz-e-3)}
+.im-aviso-cat{background:var(--nz-surface);border-left:2px solid var(--nz-accent-2);padding:var(--nz-e-3) var(--nz-e-4);font-size:var(--nz-t-13)}
+.im-tag{font-family:var(--nz-mono);font-size:var(--nz-t-11);letter-spacing:.06em;text-transform:uppercase;
+  border:1px solid var(--nz-line);padding:2px 6px;white-space:nowrap}
+.im-cat-A{border-color:var(--nz-verde);color:var(--nz-verde)}
+.im-cat-B{border-color:var(--nz-azul);color:var(--nz-azul)}
+.im-cat-C{border-color:var(--nz-text-2);color:var(--nz-text-2)}
+.im-cat-D{border-color:var(--nz-naranja);color:var(--nz-naranja)}
+.im-cat-E{border-color:var(--nz-line);color:var(--nz-text-2)}
