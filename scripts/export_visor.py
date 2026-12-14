@@ -55,7 +55,7 @@ def main() -> int:
         SELECT DISTINCT n.item_id FROM normalized_items n
         JOIN item_attributes a ON a.raw_item_id = n.raw_item_id
         WHERE a.key IN ('resistencia','dn_mm','pn','sdr','tipo','diametro_mm','formato',
-                        'mezcla','espesor_cm','tipo_riego','elemento')
+                        'mezcla','espesor_cm','tipo_riego','elemento','subtipo')
     """).fetchall()}
 
     provs = cur.execute("""
@@ -77,10 +77,10 @@ def main() -> int:
     cats = ["E", "D"]
     cat_i = {c: n for n, c in enumerate(cats)}
 
-    # contratos con observaciones (88)
+    # contratos con observaciones
     contratos_rows = cur.execute("""
         SELECT c.id, c.title, c.province_code, substr(c.award_date, 1, 4),
-               c.budget_amount, c.award_amount, c.award_date, c.status
+               c.budget_amount, c.award_amount, c.award_date, c.status, c.url
         FROM contracts c
         WHERE c.id IN (SELECT DISTINCT contract_id FROM price_observations)
         ORDER BY c.id
@@ -88,26 +88,41 @@ def main() -> int:
     contract_i = {r[0]: n for n, r in enumerate(contratos_rows)}
     contratos = [[
         r[0], r[1] or "", prov_i.get(r[2] or "", 0),
-        anio_i.get(r[3] or "", 0), r[4], r[5], r[6] or "", r[7] or ""
+        anio_i.get(r[3] or "", 0), r[4], r[5], r[6] or "", r[7] or "", r[8] or ""
     ] for r in contratos_rows]
 
+    # documentos que sostienen alguna observación (url al fichero original)
+    docs_rows = cur.execute("""
+        SELECT d.id, d.title, d.url, d.format
+        FROM documents d
+        WHERE d.id IN (SELECT DISTINCT document_id FROM price_evidence)
+        ORDER BY d.id
+    """).fetchall()
+    doc_i = {r[0]: n for n, r in enumerate(docs_rows)}
+    documentos = [[r[1] or "", r[2] or "", r[3] or ""] for r in docs_rows]
+
     # ---- observaciones ---------------------------------------------------
-    # [itemIdx, price, provIdx, anioIdx, catIdx, contractIdx]
+    # [itemIdx, price, provIdx, anioIdx, catIdx, contractIdx, docIdx]
+    ev_doc: dict = {}
+    for obs_id, doc_id in cur.execute("SELECT observation_id, document_id FROM price_evidence"):
+        ev_doc.setdefault(obs_id, doc_id)
+
     obs = []
     for r in cur.execute("""
-        SELECT item_id, price, province_code, substr(economic_date, 1, 4),
-               evidence_category, contract_id
-        FROM price_observations
-        WHERE price IS NOT NULL AND item_id IS NOT NULL
-        ORDER BY id
+        SELECT o.id, o.item_id, o.price, o.province_code, substr(o.economic_date, 1, 4),
+               o.evidence_category, o.contract_id
+        FROM price_observations o
+        WHERE o.price IS NOT NULL AND o.item_id IS NOT NULL
+        ORDER BY o.id
     """):
         obs.append([
-            item_idx[r[0]],
-            round(r[1], 4) if isinstance(r[1], float) else r[1],
-            prov_i.get(r[2] or "", 0),
-            anio_i.get(r[3] or "", 0),
-            cat_i.get(r[4], 0),
-            contract_i.get(r[5], 0),
+            item_idx[r[1]],
+            round(r[2], 4) if isinstance(r[2], float) else r[2],
+            prov_i.get(r[3] or "", 0),
+            anio_i.get(r[4] or "", 0),
+            cat_i.get(r[5], 0),
+            contract_i.get(r[6], 0),
+            doc_i.get(ev_doc.get(r[0]), -1),
         ])
 
     # ---- muestra de evidencias (2 por concepto, top 150 por n_obs) ------
@@ -118,17 +133,24 @@ def main() -> int:
     top_ids = [r[0] for r in top150]
     ph = ",".join("?" for _ in top_ids)
     ev_rows = cur.execute(f"""
-        SELECT o.item_id, o.price, e.fragment
+        SELECT o.item_id, o.price, e.fragment, o.contract_id, e.document_id, e.page_no
         FROM price_observations o
         JOIN price_evidence e ON e.observation_id = o.id
         WHERE o.item_id IN ({ph}) AND e.fragment IS NOT NULL AND e.fragment != ''
         ORDER BY o.item_id, o.id
     """, top_ids).fetchall()
     por_item = {}
-    for iid, price, frag in ev_rows:
+    for iid, price, frag, cid, did, page_no in ev_rows:
         lst = por_item.setdefault(iid, [])
         if len(lst) < 2:
-            lst.append([item_idx[iid], round(price, 4) if isinstance(price, float) else price, frag[:400]])
+            lst.append([
+                item_idx[iid],
+                round(price, 4) if isinstance(price, float) else price,
+                frag[:400],
+                contract_i.get(cid, -1),
+                doc_i.get(did, -1),
+                page_no,
+            ])
     evidencias = [e for iid in top_ids for e in por_item.get(iid, [])]
 
     # ---- resumen / calidad / metodología ---------------------------------
@@ -187,6 +209,7 @@ def main() -> int:
         "items": [[r[1] or "", r[2] or "", fam_idx.get(r[3], 0), unit_idx.get(r[4] or "", 0), 1 if r[0] in especificos else 0] for r in items],
         "obs": obs,
         "contratos": contratos,
+        "documentos": documentos,
         "evidencias": evidencias,
     }
     blob = json.dumps(out, separators=(",", ":"), ensure_ascii=False)

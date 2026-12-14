@@ -92,6 +92,31 @@ def _num(s: str | None) -> float | None:
         return None
 
 
+# atributos que de verdad discriminan un concepto (los que parten el código)
+DISCRIMINANTES = frozenset({
+    "resistencia", "dn_mm", "pn", "sdr", "tipo", "diametro_mm",
+    "formato", "mezcla", "espesor_cm", "tipo_riego", "elemento",
+})
+
+_SUBTIPO_STOP = frozenset("""
+de la el los las un una uno unos unas y o u e a en con sin por para del al se su sus lo le les que como mas menos entre sobre tras durante segun
+obra proyecto trabajos unidad partida suministro instalacion colocacion montaje ejecucion demolicion excavacion retirada transporte carga desmontaje movimiento
+relleno extendido compactacion pruebas formacion construccion fabricacion pintura reposicion par juego conjunto equipo elemento material sistema
+mano tipo clase modelo marca varios general instalado instalada colocado colocada montado montada""".split())
+
+
+def extract_subtype(text_norm: str) -> str | None:
+    """Primer sustantivo con contenido de la descripción: parte el cajón genérico (familia+unidad)
+    en objetos comparables (luminaria, cable, puerta, arqueta…). Determinista, sin IA."""
+    for w in text_norm.split():
+        if len(w) < 4 or w.isdigit() or w in _SUBTIPO_STOP:
+            continue
+        if w.startswith(("instala", "coloca", "monta", "suminis", "ejecu", "realiz", "desmon", "retir", "transp")):
+            continue
+        return w[:24]
+    return None
+
+
 def extract_attributes(text_norm: str, family: str, subfamily: str) -> dict:
     """Atributos técnicos verificables (no se inventan: solo lo que aparece en el texto)."""
     a: dict = {}
@@ -210,6 +235,8 @@ def _code_parts(family: str, subfamily: str, attrs: dict, unit: str | None) -> l
     else:
         if attrs.get("espesor_cm"):
             parts.append(str(attrs["espesor_cm"]).replace(".", "_") + "cm")
+    if attrs.get("subtipo"):
+        parts.append(attrs["subtipo"])
     if unit:
         parts.append(unit)
     return parts
@@ -246,6 +273,8 @@ def _name_for(family: str, subfamily: str, attrs: dict, unit: str | None, fallba
             base += f" · {subfamily}"
         if attrs.get("espesor_cm"):
             base += f" e={attrs['espesor_cm']} cm"
+    if attrs.get("subtipo"):
+        base += f" · {attrs['subtipo']}"
     if unit:
         base += f" [{unit}]"
     return base[:180] or fallback[:180]
@@ -258,6 +287,10 @@ def normalize_item(description: str | None, unit_raw: str | None) -> dict:
     unit = normalize_unit(unit_raw)
     family, subfamily, sector = classify_family(t)
     attrs = extract_attributes(t, family, subfamily)
+    if family != "varios" and not (set(attrs) & DISCRIMINANTES):
+        st = extract_subtype(t)
+        if st:
+            attrs["subtipo"] = st
     if family == "varios":
         # No meter partidas heterogéneas en un único cajón: cada descripción distinta es su
         # propio concepto (confianza baja), para no mezclar precios que no son comparables.
@@ -288,7 +321,7 @@ def normalize_item(description: str | None, unit_raw: str | None) -> dict:
     elif unit is None:
         conf = 0.6
     else:
-        conf = 0.88 if attrs else 0.82
+        conf = 0.88 if (set(attrs) - {"subtipo"}) else 0.82
     return {
         "code": code,
         "item_id": item_id,

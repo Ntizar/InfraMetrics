@@ -121,7 +121,7 @@ VM es el repo.
 #    -> public/visor.json  (dataset compacto del visor)
 #    -> public/README.md
 ~/.local/share/infra-venv/bin/python scripts/export_csv.py
-#    -> datos/*.csv  (12 tablas, 449.236 filas; el dataset completo sin JOINs)
+#    -> datos/*.csv  (12 tablas, 530.078 filas; el dataset completo sin JOINs)
 
 # 2. versionar
 git add -A public/ && git commit -m "Datos: snapshot" && git push

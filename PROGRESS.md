@@ -1,7 +1,8 @@
 # PROGRESS.md — InfraMetrics
 
 > Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
-> Última actualización: **2026-12-14** (tarde: visor nuevo + corrección de taxonomía).
+> Última actualización: **2026-12-14** (noche: +20 % de observaciones, subtipos por objeto,
+tabla de observaciones y enlace al original en cada dato).
 
 ## 1. Qué existe y funciona HOY
 
@@ -12,14 +13,14 @@
 |---|---|
 | Expedientes ingeridos (solo obra) | 8.737 (de 60.554 del ZIP 202611 + ATOM vigente) |
 | Expedientes con adjudicación | 4.026 |
-| Documentos referenciados | 83.991 (subiendo; la mayoría enlaces del ATOM descartados, ver §4) |
-| Documentos descargados y verificados (`status=ok`) | 135 al cierre de esta nota (subiendo por lotes) |
-| Fichas de detalle leídas | 43 (subiendo con `scripts/bulk_detalle.sh`) |
-| Partidas extraídas (`raw_items`) | 68.075 |
-| Observaciones de precio | 76.717 (E=68.075 de proyecto; D=8.642 reconstruidas por baja global) |
-| Conceptos normalizados (`items`) | 23.889 (los no clasificados van uno por descripción, no en cajón único) |
-| Expedientes con observaciones | 88 con E · 37 con D |
-| Filas de estadística | 78.472 · filas de evidencia 76.717 · `price_statistics` nacional E con n≥3: 1.441 |
+| Documentos referenciados | 84.827 (subiendo; la mayoría enlaces del ATOM descartados, ver §4) |
+| Documentos descargados y verificados (`status=ok`) | 163 al cierre de esta nota (subiendo por lotes) |
+| Fichas de detalle leídas | 69 · 2.564 documentos de ficha (lotes con `scripts/bulk_bc3_scrape.py --workers 3`) |
+| Partidas extraídas (`raw_items`) | 75.928 |
+| Observaciones de precio | 92.423 (E=75.928 de proyecto; D=16.495 reconstruidas por baja global) |
+| Conceptos normalizados (`items`) | 31.904 (7.392 con `subtipo`; 50.772 obs en cajones más finos. Los `varios`, uno por descripción) |
+| Expedientes con observaciones | 101 con E · 50 con D |
+| Filas de estadística | 110.232 · filas de evidencia 75.928 · `price_statistics` nacional E con n≥3: 3.670 |
 
 Comprobación rápida:
 ```bash
@@ -64,15 +65,23 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
 ### Visor estático (2026-12-14, tarde)
 
 - **`public/index.html` + `visor.css` + `visor.js` + `visor.json`**: visor sin dependencias que
-  calcula en el navegador sobre las 76.717 observaciones. Secciones: Resumen · Buscar (texto con
+  calcula en el navegador sobre las 92.423 observaciones. Secciones: Resumen · Buscar (texto con
   puntuación por prefijo/contiene y filtros de familia, unidad, n mínimo, evidencia y
   específico/genérico, con orden por cualquier métrica) · Ficha (boxplot, histograma, mediana por
-  año y por provincia, tabla completa, evidencia, CSV filtrado) · Comparar (hasta 5 conceptos, métricas
+  año y por provincia, **tabla de observaciones con su precio, ordenable y paginada (100+200)**,
+  evidencia, CSV filtrado) · Comparar (hasta 5 conceptos, métricas
   lado a lado, boxplots con la misma escala) · **Agrupar** (constructor: dimensión = familia /
   provincia / año / unidad / concepto / evidencia × métrica = n, mediana, media, P25, P75, P90, mín,
-  máx, IQR; filtros; barras + tabla + CSV) · Explorar · Expedientes (88, ordenables) · Metodología.
-- `scripts/export_visor.py` genera `public/visor.json` (≈4,9 MB): catálogos indizados + una fila por
-  observación `[itemIdx, precio, provIdx, añoIdx, catIdx, contratoIdx]`, 300 evidencias, contratos.
+  máx, IQR; filtros; barras + tabla + CSV) · Explorar · Expedientes (101, ordenables, con enlace a la
+  ficha PLACSP) · Metodología.
+- **Trazabilidad en la UI (2026-12-14 noche)**: cada observación lleva `docIdx` (documento original);
+  la ficha pinta enlaces «documento original ↗» y «ficha del expediente ↗» en la tabla de
+  observaciones y en las evidencias; el CSV filtrado añade `url_expediente`, `documento`,
+  `url_documento`; `observaciones.csv` añade `contract_url`, `document_url`, `document_title`.
+  Verificado con curl: las URLs GetDocumentByIdServlet y docAccCmpnt devuelven 200.
+- `scripts/export_visor.py` genera `public/visor.json` (≈6,4 MB): catálogos indizados + una fila por
+  observación `[itemIdx, precio, provIdx, añoIdx, catIdx, contratoIdx, docIdx]`, catálogo
+  `documentos` (título, url, formato), 300 evidencias con contrato/documento/página, contratos con url.
 - `scripts/export_publico.py` ahora solo regenera `visor.json` + `public/README.md` (no toca la web).
   El cron `inframetrics-export.sh` copia los 5 ficheros a `gh-pages` y deja la página de Conduit como
   redirect a GitHub Pages.
@@ -82,9 +91,19 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   s/es, `HA/HM` solo con dígitos (`HA-25`), `B500/B400` con sufijo (`B500SD`), y la familia se decide
   por los primeros 170 caracteres. 21 % de las partidas cambian de familia; test nuevo
   `test_keyword_frontera` (15 tests OK).
-- **Conceptos genéricos**: los conceptos sin atributo discriminante (p. ej. `hormigones-ud`,
-  `instalaciones_electricas-alumbrado-ud`) agrupan partidas heterogéneas de la familia+unidad; el visor
-  los marca con aviso. Pendiente: granularidad (atributos por familia o agrupación por descripción).
+- **Subtipo por objeto (`subtipo`, 2026-12-14 noche)**: cuando un concepto no tiene atributo
+  discriminante (`DISCRIMINANTES`: resistencia, dn_mm, pn, sdr, tipo, diametro_mm, formato, mezcla,
+  espesor_cm, tipo_riego, elemento), `taxonomy/normalizer.py::extract_subtype()` toma el primer
+  sustantivo con contenido de la descripción (saltando verbos y palabras vacías) y lo mete en el
+  código y en el nombre: `carpinterias-puerta-ud` (409 obs), `valvulas-valvula-ud` (730),
+  `instalaciones_electricas-alumbrado-luminaria-ud` (924), `drenaje-sumidero-rejilla-ud` (452). Efecto:
+  7.392 items y 50.772 obs (55 %) salen del cajón genérico; `price_statistics` nacional E con n≥3 pasa
+  de 1.441 a **3.670**. El visor ya no pinta el aviso de «genérico» en esos items (el atributo
+  `subtipo` cuenta como discriminante). Limitación conocida: `jardineria-plantacion-ud` (2.755 obs,
+  especies por nombre latino) sigue sin partir; siguiente paso, clasificar por especie/tipo.
+- **Lote de datos (`scripts/bulk_bc3_scrape.py`)**: lee fichas de detalle de expedientes que en el
+  ATOM anuncian BC3 (1.699 candidatos), con hilos (`--workers 3`), descarga/extrae en lotes y deriva
+  al final (`--derivar`). Tasa observada: 5 de 6 fichas con BC3; 20 fichas → 8 BC3 nuevos extraídos.
 
 ## 2. Decisiones tomadas (no revisitar sin motivo)
 

@@ -6,15 +6,15 @@ Leyenda: ✅ hecho y probado · 🟡 parcial · ⛔ bloqueado o no iniciado (se 
 |---|---|---|
 | Repositorio GitHub privado operativo | ✅ | `Ntizar/InfraMetrics`, rama `main`, commits con push |
 | Código fuente completo | 🟡 | Pipeline, API, MCP, web, scripts, tests; faltan parsers PDF/OCR y conectores autonómicos/TED |
-| Base de datos con observaciones reales | ✅ | 76.717 observaciones (68.075 E + 8.642 D) en 88 expedientes con BC3 real |
+| Base de datos con observaciones reales | ✅ | 92.423 observaciones (75.928 E + 16.495 D) en 101 expedientes con BC3 real |
 | Conectores funcionales | 🟡 | PLACSP ATOM/ZIP + ficha de detalle ✅; TED, autonómicas e INE ⛔ |
 | Extracción de varios formatos reales | 🟡 | BC3 (varias versiones Presto, ZIP/RAR) ✅, CSV/XLSX ✅; PDF con texto ⛔; OCR ⛔ |
-| Evidencia documental verificable | ✅ | `price_evidence` 76.717 filas (fragmento exacto), SHA-256, URL oficial, página/línea; `/api/v1/evidence/{id}` devuelve la cadena |
+| Evidencia documental verificable | ✅ | `price_evidence` 75.928 filas (fragmento exacto), SHA-256, URL oficial, página/línea; `/api/v1/evidence/{id}` devuelve la cadena. El visor enlaza cada observación a la ficha PLACSP y al documento original |
 | Diferencia precios originales vs contractuales | 🟡 | E (proyecto) y D (estimación por baja global) implementadas y separadas; B (oferta/contractual) y A (certificado/liquidado) ⛔ sin corpus |
 | Taxonomía inicial | 🟡 | 29 familias (`families.json`), atributos técnicos, ID permanente `IM-…`; keywords con frontera de palabra desde 14-dic-2026 (`ver normalizer.py`); «varios» ~38 % de partidas sin clasificar; falta granularidad en familias sin atributos |
 | Buscador funcional | ✅ | Visor estático (`public/index.html`): texto + familia + unidad + n mínimo + evidencia + específico/genérico, ordenable; API `/api/v1/items?q=` |
 | Fichas de precios | ✅ | `concepto.html` con mediana, cuartiles, histórico, geografía, evidencia, export |
-| Estadísticas correctamente calculadas | 🟡 | `price_statistics` 78.472 filas; percentiles en Python; umbrales de muestra. **Pero** 83 % de las observaciones caen en conceptos genéricos (familia+unidad sin atributo): la estadística de esos cubos mezcla partidas heterogéneas y el visor lo avisa |
+| Estadísticas correctamente calculadas | 🟡 | `price_statistics` 110.232 filas (nacional E n≥3: 3.670); percentiles en Python; umbrales de muestra. El atributo `subtipo` (primer objeto de la descripción) saca 50.772 obs del cajón genérico, **pero** quedan cubos familia+unidad heterogéneos (p. ej. `jardineria-plantacion-ud`, 2.755 obs) y el visor avisa en ellos |
 | API documentada | ✅ | OpenAPI `/api/docs`, `/api/openapi.json`; v1 completa |
 | MCP probado | ✅ | JSON-RPC initialize/tools/list/tools/call (19 herramientas) contra BD real |
 | Actualización automática | ✅ | Cron Hermes `inframetrics-feed` 04:15, `inframetrics-lote` 04:30, `inframetrics-backup` 03:50 (UTC); copia probada |

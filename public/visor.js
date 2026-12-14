@@ -31,8 +31,10 @@ function fmtShort(v) {
 /* ------------------------------ estado ------------------------------ */
 let D = null;
 let ITEMS = [];        // {i, code, name, famIdx, fam, unit, nn, nc, nf}
-let OBS = [];          // OBS[itemIdx] = [[price, provIdx, yearIdx, catIdx, contractIdx], ...]
-let CONTRACTS = [];    // {id, title, provIdx, yearIdx, budget, award, date, status, nObs}
+let OBS = [];          // OBS[itemIdx] = [[price, provIdx, yearIdx, catIdx, contractIdx, docIdx], ...]
+let CONTRACTS = [];    // {i, id, title, provIdx, yearIdx, budget, award, date, status, url, nObs}
+let DOCS = [];         // [title, url, format] — documento original de la observación
+let OBSV = { idx: -1, sort: 'price', dir: 'desc', limit: 100 };
 let YEARS = [];        // números
 let CATS = ['E', 'D'];
 let AGG = null;        // agregados generales
@@ -111,13 +113,14 @@ function prep() {
     return { i, code, name, famIdx: x[2], fam, unit, spec: !!x[4], nn: norm(name), nc: norm(code), nf: norm(fam) };
   });
   OBS = Array.from({ length: ITEMS.length }, () => []);
-  for (const o of D.obs) OBS[o[0]].push([o[1], o[2], o[3], o[4], o[5]]);
+  for (const o of D.obs) OBS[o[0]].push([o[1], o[2], o[3], o[4], o[5], o[6]]);
+  DOCS = D.documentos || [];
 
   const nObsC = new Array(D.contratos.length).fill(0);
   for (const o of D.obs) nObsC[o[5]]++;
   CONTRACTS = D.contratos.map((c, i) => ({
     i, id: c[0], title: c[1], provIdx: c[2], yearIdx: c[3], year: YEARS[c[3]],
-    budget: c[4], award: c[5], date: c[6] || '', status: c[7] || '', nObs: nObsC[i],
+    budget: c[4], award: c[5], date: c[6] || '', status: c[7] || '', url: c[8] || '', nObs: nObsC[i],
   }));
 
   // agregados generales
@@ -603,6 +606,21 @@ function groupStats(arr, keyFn) {
   return out;
 }
 
+function srcLinks(c, doc) {
+  const out = [];
+  if (doc && doc[1]) out.push(`<a href="${esc(doc[1])}" target="_blank" rel="noopener" style="color:var(--acc)">documento original ↗</a>`);
+  if (c && c.url) out.push(`<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--acc)">ficha del expediente ↗</a>`);
+  return out.join(' · ');
+}
+
+function evHTML(e, it) {
+  const c = e[3] >= 0 ? CONTRACTS[e[3]] : null;
+  const doc = e[4] >= 0 ? DOCS[e[4]] : null;
+  const links = srcLinks(c, doc);
+  const extra = doc && doc[0] ? `<span class="muted small">${esc(doc[0].slice(0, 70))}${e[5] ? ' · pág. ' + e[5] : ''}</span>` : '';
+  return `<div class="evg"><div class="eh"><b>${esc(fmtN(e[1]))} €</b><span>${esc(it.unit)}</span>${extra}</div><pre>${esc(e[2])}</pre>${links ? `<div class="small" style="margin-top:4px">${links}</div>` : ''}</div>`;
+}
+
 function statTableHTML(st) {
   const row = (k, v) => `<tr><td class="muted">${k}</td><td class="num">${v}</td></tr>`;
   return `<table class="tbl"><tbody>
@@ -684,9 +702,13 @@ function viewStats(q, parts) {
     <div class="grid2">
       <div class="card"><h3>Estadísticas completas</h3>${statTableHTML(st)}</div>
       <div class="card"><h3>Evidencia</h3>
-        ${(D.evidencias || []).filter((e) => e[0] === idx).map((e) => `<div class="evg"><div class="eh"><b>${esc(fmtN(e[1]))} €</b><span>${esc(it.unit)}</span></div><pre>${esc(e[2])}</pre></div>`).join('') || '<div class="empty">Sin muestra de evidencia para este concepto.<br>El fragmento de las 76.717 observaciones está en <a href="https://github.com/Ntizar/InfraMetrics/blob/main/datos/evidencias.csv" target="_blank" rel="noopener" style="color:var(--acc)">datos/evidencias.csv</a>.</div>'}
+        ${(D.evidencias || []).filter((e) => e[0] === idx).map((e) => `${evHTML(e, it)}`).join('') || '<div class="empty">Sin muestra de evidencia para este concepto.<br>El fragmento de las 76.717 observaciones está en <a href="https://github.com/Ntizar/InfraMetrics/blob/main/datos/evidencias.csv" target="_blank" rel="noopener" style="color:var(--acc)">datos/evidencias.csv</a>.</div>'}
         <div class="chips" style="margin-top:8px">${byCat.map((g) => `<span class="chip">${esc(g.k)}: <b>${fmtInt(g.st.n)}</b> obs · mediana <b>${fmtN(g.st.median)}</b></span>`).join('')}</div>
       </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Observaciones <span class="muted" style="font-weight:400;font-size:12px">· cada fila con su precio y su enlace al original</span></h3>
+      <div id="obs-table"></div>
     </div>
     <div class="pill-row" style="margin-top:12px">
       <button class="btn sm" data-act="csv">Descargar CSV filtrado</button>
@@ -710,19 +732,62 @@ function viewStats(q, parts) {
   ${body}`;
 }
 
-function wireStats(parts) {
-  const idx = +parts[1];
+function renderObsTable(idx) {
+  const el = $('#obs-table');
+  if (!el || !ITEMS[idx]) return;
+  const it = ITEMS[idx];
+  const { q } = parseHash();
+  const arr = filterObs(OBS[idx], fDeQ(q || {}));
+  const key = OBSV.sort;
+  const val = (o) => key === 'price' ? o[0] : key === 'year' ? YEARS[o[2]] : key === 'prov' ? D.provincias[o[1]][1] : (CONTRACTS[o[4]] ? CONTRACTS[o[4]].title : '');
+  const sorted = arr.slice().sort((a, b) => {
+    const va = val(a), vb = val(b);
+    const d = typeof va === 'string' ? va.localeCompare(vb, 'es') : (va - vb);
+    return OBSV.dir === 'asc' ? d : -d;
+  });
+  const rows = sorted.slice(0, OBSV.limit);
+  const th = (k, l, num) => `<th data-obsort="${k}" class="${num ? 'num' : ''} ${OBSV.sort === k ? 'sorted' : ''}" style="cursor:pointer">${l}${OBSV.sort === k ? (OBSV.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
+  let h = `<div class="tbl-wrap"><table class="tbl"><thead><tr>${th('price', 'Precio (€/' + esc(it.unit || 'ud') + ')', 1)}${th('year', 'Año')}${th('prov', 'Provincia')}${th('contract', 'Expediente')}<th>Ev.</th><th>Original</th></tr></thead><tbody>`;
+  h += rows.map((o) => {
+    const c = CONTRACTS[o[4]];
+    const doc = o[5] >= 0 ? DOCS[o[5]] : null;
+    const title = c ? (c.title.length > 70 ? c.title.slice(0, 70) + '…' : c.title) : '';
+    const links = srcLinks(c, doc);
+    return `<tr><td class="num"><b>${esc(fmtN(o[0]))}</b></td><td>${esc(YEARS[o[2]])}</td><td>${esc(D.provincias[o[1]][1])}</td><td>${esc(title)}<div class="cd">${esc(c ? c.id : '')}</div></td><td>${esc(CATS[o[3]])}</td><td class="small">${links || '—'}</td></tr>`;
+  }).join('');
+  h += '</tbody></table></div>';
+  if (sorted.length > rows.length) h += `<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="obsmore">Mostrar 200 más (${fmtInt(sorted.length - rows.length)} restantes)</button></div>`;
+  if (!sorted.length) h = '<div class="empty">Sin observaciones con estos filtros.</div>';
+  el.innerHTML = h;
+}
+
+function wireStats(idStr) {
+  const idx = +idStr;
   const view = $('#view');
+  if (OBSV.idx !== idx) OBSV = { idx, sort: 'price', dir: 'desc', limit: 100 };
+  renderObsTable(idx);
   view.onclick = (e) => {
+    if (e.target.closest('[data-act="obsmore"]')) { OBSV.limit += 200; renderObsTable(idx); return; }
+    const oth = e.target.closest('th[data-obsort]');
+    if (oth) {
+      const k = oth.dataset.obsort;
+      if (OBSV.sort === k) OBSV.dir = OBSV.dir === 'desc' ? 'asc' : 'desc';
+      else { OBSV.sort = k; OBSV.dir = (k === 'prov' || k === 'contract') ? 'asc' : 'desc'; }
+      OBSV.limit = 100;
+      renderObsTable(idx);
+      return;
+    }
     const b = e.target.closest('[data-act="csv"]');
     if (!b) return;
     const it = ITEMS[idx];
     const { q } = parseHash();
     const f = fDeQ(q);
     const arr = filterObs(OBS[idx], f);
-    const rows = [['concepto', 'codigo', 'familia', 'unidad', 'anio', 'provincia', 'evidencia', 'precio', 'expediente']];
+    const rows = [['concepto', 'codigo', 'familia', 'unidad', 'anio', 'provincia', 'evidencia', 'precio', 'expediente', 'url_expediente', 'documento', 'url_documento']];
     for (const o of arr) {
-      rows.push([it.name, it.code, it.fam, it.unit, YEARS[o[2]], D.provincias[o[1]][1], CATS[o[3]], o[0], CONTRACTS[o[4]] ? CONTRACTS[o[4]].id : '']);
+      const c = CONTRACTS[o[4]];
+      const doc = o[5] >= 0 ? DOCS[o[5]] : null;
+      rows.push([it.name, it.code, it.fam, it.unit, YEARS[o[2]], D.provincias[o[1]][1], CATS[o[3]], o[0], c ? c.id : '', c ? c.url : '', doc ? doc[0] : '', doc ? doc[1] : '']);
     }
     downloadCSV('inframetrics_' + it.code + '.csv', rows);
   };
@@ -1054,7 +1119,7 @@ function renderProyectosTable() {
   </tr></thead><tbody>` + rows.map((c) => {
     const coef = c.budget > 0 && c.award != null ? c.award / c.budget : null;
     return `<tr>
-      <td><div class="nm">${esc(c.title.length > 110 ? c.title.slice(0, 110) + '…' : c.title)}</div><div class="cd">${esc(c.id)} · ${esc(c.status)}</div></td>
+      <td><div class="nm">${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(c.title.length > 110 ? c.title.slice(0, 110) + '…' : c.title)}</a>` : esc(c.title.length > 110 ? c.title.slice(0, 110) + '…' : c.title)}</div><div class="cd">${esc(c.id)} · ${esc(c.status)}${c.url ? ' · <a href="' + esc(c.url) + '" target="_blank" rel="noopener" style="color:var(--acc)">ver ficha ↗</a>' : ''}</div></td>
       <td><span class="tag">${esc(D.provincias[c.provIdx] ? D.provincias[c.provIdx][1] : '—')}</span></td>
       <td class="num">${c.budget != null ? fmtInt(c.budget) + ' €' : '—'}</td>
       <td class="num">${c.award != null ? fmtInt(c.award) + ' €' : '—'}</td>
@@ -1119,11 +1184,12 @@ function viewMetodologia() {
   <div class="card" style="margin-top:12px">
     <h3>Limitaciones</h3>
     <ul class="small" style="margin:0;padding-left:18px;color:var(--dim);line-height:1.7">
-      <li>Solo se cubre lo que se puede extraer de BC3: 88 expedientes de ${fmtInt(R.contratos)} tienen observaciones.</li>
+      <li>Solo se cubre lo que se puede extraer de BC3: ${fmtInt(R.contratos_con_precios)} expedientes de ${fmtInt(R.contratos)} tienen observaciones.</li>
       <li>Los precios son de proyecto/licitación (E), no de obra certificada. D se reconstruye por baja global y no es observado.</li>
       <li>No hay series por empresa ni indicadores €/km, €/m², €/hab.</li>
       <li>El catálogo mezcla niveles: la familia «varios» agrupa conceptos con nombre libre (baja confianza).</li>
-      <li>Provincia es el lugar de ejecución cuando la ficha lo trae; 10.189 observaciones no tienen provincia.</li>
+      <li>Provincia es el lugar de ejecución cuando la ficha lo trae; ${fmtInt(D.obs.filter((o) => o[2] === 0).length)} observaciones no tienen provincia.</li>
+      <li>Trazabilidad: cada observación enlaza a la ficha del expediente en PLACSP (deeplink) y al documento BC3 original del que sale; el fragmento literal de la línea está en <code>datos/evidencias.csv</code>.</li>
       <li>La serie anual mezcla precios de conceptos distintos: úsala para ver volumen, no nivel.</li>
     </ul>
   </div>

@@ -129,8 +129,10 @@ def main() -> int:
                 " o.currency, o.economic_date, o.published_at, o.extracted_at, o.method,"
                 " o.confidence, o.validation_status, o.province_code, o.ccaa_code,"
                 " c.title as contract_title, c.status as contract_status, c.award_date,"
-                " c.budget_amount, c.award_amount"
+                " c.budget_amount, c.award_amount, c.url as contract_url,"
+                " d.url as document_url, d.title as document_title"
                 " from price_observations o left join contracts c on c.id = o.contract_id"
+                " left join documents d on d.id = o.document_id"
             )
         elif tabla == "price_evidence":
             query = (
