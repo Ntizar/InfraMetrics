@@ -94,6 +94,8 @@ Variables: `INFRAMETRICS_DB`, `INFRAMETRICS_DATA_DIR`, `INFRAMETRICS_API_PORT`,
 - `DATA_DICTIONARY.md` — tablas, campos y códigos.
 - `QUALITY.md` — comprobaciones y métricas reales.
 - `SECURITY.md`, `LICENSES.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/OPERACION.md`.
+- `docs/LIMITACIONES.md` — criterios de aceptación con su estado real y bloqueos.
+- `docs/COSTES.md` — coste (0 € de IA) y recursos medidos.
 - `AGENTS.md` — instrucciones permanentes para futuros agentes.
 
 ## Limitaciones conocidas

@@ -12,14 +12,14 @@
 |---|---|
 | Expedientes ingeridos (solo obra) | 8.737 (de 60.554 del ZIP 202611 + ATOM vigente) |
 | Expedientes con adjudicación | 4.026 |
-| Documentos referenciados | 83.316 (1.053 de fichas de detalle; la mayoría enlaces del ATOM descartados, ver §4) |
-| Documentos descargados y verificados (`status=ok`) | 128 al cierre de esta nota (subiendo por lotes) |
-| Fichas de detalle leídas | 23 (subiendo con `scripts/bulk_detalle.sh`) |
-| Partidas extraídas (`raw_items`) | 66.518 |
-| Observaciones de precio | 73.603 (E=66.518 de proyecto; D=7.085 reconstruidas por baja global) |
-| Conceptos normalizados (`items`) | 19.920 (los no clasificados van uno por descripción, no en cajón único) |
-| Expedientes con observaciones | 87 con E · 36 con D |
-| Filas de estadística | 65.556 |
+| Documentos referenciados | 83.991 (subiendo; la mayoría enlaces del ATOM descartados, ver §4) |
+| Documentos descargados y verificados (`status=ok`) | 135 al cierre de esta nota (subiendo por lotes) |
+| Fichas de detalle leídas | 43 (subiendo con `scripts/bulk_detalle.sh`) |
+| Partidas extraídas (`raw_items`) | 68.075 |
+| Observaciones de precio | 76.717 (E=68.075 de proyecto; D=8.642 reconstruidas por baja global) |
+| Conceptos normalizados (`items`) | 19.996 (los no clasificados van uno por descripción, no en cajón único) |
+| Expedientes con observaciones | 88 con E · 37 con D |
+| Filas de estadística | 66.193 · filas de evidencia 76.717 |
 
 Comprobación rápida:
 ```bash

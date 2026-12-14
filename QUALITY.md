@@ -19,40 +19,40 @@
 Pendiente (siguiente iteración): comprobaciones formales de `cantidad×precio`, suma de capítulos = PEM
 en SQL (`quality_checks`) y sistema de cuarentena (`validation_status`).
 
-## 2. Métricas reales (snapshot 2026-12-14 16:40 UTC, 23 fichas leídas y 128 docs verificados)
+## 2. Métricas reales (snapshot 2026-12-14 ~16:45 UTC, 43 fichas leídas y 135 docs verificados)
 
 | Métrica | Valor |
 |---|---|
-| Observaciones totales | 73.603 |
-| — Categoría E (precio de proyecto, BC3) | 66.518 en 87 expedientes, 19.920 conceptos |
-| — Categoría D (estimación por baja global) | 7.085 en 36 expedientes |
+| Observaciones totales | 76.717 |
+| — Categoría E (precio de proyecto, BC3) | 68.075 en 88 expedientes, 19.996 conceptos |
+| — Categoría D (estimación por baja global) | 8.642 en 37 expedientes |
 | — Categorías A/B/C | 0 (corpus no disponible aún) |
 | Partidas extraídas `raw_items` | 66.518 (extracción se hace por lotes; la normalización procesa 20.000/ejecución)
-| Filas de estadística (`price_statistics`) | 65.556 |
-| Documentos verificados `ok` | 128 · fichas de detalle leídas 23 |
+| Filas de estadística (`price_statistics`) | 66.193 · filas de evidencia 76.717 |
+| Documentos verificados `ok` | 135 · fichas de detalle leídas 43 |
 | Pruebas unitarias | 14 OK (`python -m unittest discover -s tests`) |
 
 Distribución por familia (observaciones, todas E+D):
 
 | Familia | Obs. |
 |---|---|
-| varios (sin clasificar, 28 % — **no usar como referencia**) | 20.750 |
-| tuberias | 12.104 |
-| aceros | 5.188 |
-| instalaciones_electricas | 4.739 |
-| hormigones | 4.703 |
+| varios (sin clasificar, 27 % — **no usar como referencia**) | 20.996 |
+| tuberias | 13.404 |
+| aceros | 5.436 |
+| instalaciones_electricas | 4.981 |
+| hormigones | 4.889 |
 | jardineria | 3.140 |
-| drenaje | 2.920 |
-| demoliciones | 2.391 |
-| albanileria | 1.915 |
-| valvulas | 1.781 |
-| cimentaciones | 1.739 |
+| drenaje | 3.108 |
+| demoliciones | 2.471 |
+| albanileria | 1.965 |
+| valvulas | 1.955 |
+| cimentaciones | 1.791 |
 | terraplenes_rellenos | 1.596 |
 
 ### Lectura honesta
 - El grueso del corpus actual son precios **de proyecto (E)** de BC3 de 2026. No hay aún precios
   contractuales (B) ni certificados (A). D es estimación.
-- `varios` (28 %) es la cola de partidas sin familia. Cada descripción no clasificada es ahora su
+- `varios` (27 %) es la cola de partidas sin familia. Cada descripción no clasificada es ahora su
   propio concepto de confianza 0,3 (antes se mezclaban 6.855 partidas distintas en un solo item).
 - La mayoría de conceptos no clasificados tienen 1–3 observaciones; las estadísticas con n<3 o
   proyectos<2 se marcan como muestra insuficiente.
