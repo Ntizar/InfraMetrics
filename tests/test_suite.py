@@ -81,6 +81,17 @@ class TestNormalizer(unittest.TestCase):
         self.assertEqual(normalizer.normalize_unit("ml"), "m")
         self.assertEqual(normalizer.normalize_unit("Toneladas"), "t")
 
+    def test_varios_no_se_agrupan(self):
+        a = normalizer.normalize_item("Chaleco reflectante CE s/normativa vigente", "ud")
+        b = normalizer.normalize_item("Enladrillado decorativo de prueba", "ud")
+        self.assertEqual(a["family"], "seguridad_salud")
+        self.assertEqual(b["family"], "varios")
+        self.assertNotEqual(a["item_id"], b["item_id"])
+        c = normalizer.normalize_item("Partida rara sin familia conocida", "m")
+        d = normalizer.normalize_item("Otra partida distinta sin familia", "m")
+        self.assertEqual(c["family"], "varios")
+        self.assertNotEqual(c["item_id"], d["item_id"])
+
     def test_determinista(self):
         a = normalizer.normalize_item("Zahorra artificial ZA-25", "m3")
         b = normalizer.normalize_item("Zahorra artificial ZA-25", "m3")

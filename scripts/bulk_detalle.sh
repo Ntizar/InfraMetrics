@@ -20,6 +20,6 @@ IN
   timeout 900 "$PY" scripts/run_pipeline.py --detalle-limit 20 --download-limit 30 \
     --doc-types presupuesto_bc3,proyecto,mediciones,cuadro_precios --purge --limit-extract 80 \
     >> "$LOG" 2>&1
-  echo "[$(date -u +%H:%M:%S)] fin lote $i libre_disco=$(df -m / | awk 'NR==2{print $4}')MB db=$(du -m "$HOME/data/inframetrics" 2>/dev/null | cut -f1)MB" >> "$LOG"
+  echo "[$(date -u +%H:%M:%S)] fin lote $i libre_disco=$(df -m / | awk 'NR==2{print $4}')MB db=$(du -sm "$HOME/data/inframetrics" 2>/dev/null | awk 'NR==1{print $1}')MB" >> "$LOG"
 done
 echo "[$(date -u +%H:%M:%S)] FIN" >> "$LOG"

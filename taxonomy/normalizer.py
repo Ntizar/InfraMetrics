@@ -233,6 +233,26 @@ def normalize_item(description: str | None, unit_raw: str | None) -> dict:
     unit = normalize_unit(unit_raw)
     family, subfamily, sector = classify_family(t)
     attrs = extract_attributes(t, family, subfamily)
+    if family == "varios":
+        # No meter partidas heterogéneas en un único cajón: cada descripción distinta es su
+        # propio concepto (confianza baja), para no mezclar precios que no son comparables.
+        slug = re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:64] or "sin-descripcion"
+        code = f"varios-{slug}-{unit or 'su'}"[:120]
+        item_id = "IM-" + sha256_text(code)[:10]
+        name = ((desc or slug)[:110] + (f" [{unit}]" if unit else ""))[:120]
+        return {
+            "code": code,
+            "item_id": item_id,
+            "name": name,
+            "family": family,
+            "family_name": FAMILY_BY_ID.get(family, {}).get("name", family),
+            "subfamily": subfamily,
+            "sector": sector,
+            "unit": unit,
+            "attributes": {},
+            "confidence": 0.3,
+            "method": "reglas_v1",
+        }
     parts = _code_parts(family, subfamily, attrs, unit)
     code = "-".join(parts)
     code = re.sub(r"-{2,}", "-", code).strip("-") or "varios-general"

@@ -281,6 +281,37 @@
       "subfamilies": [{"id": "general", "keywords": []}]
     },
     {
+      "id": "seguridad_salud",
+      "name": "Seguridad y salud",
+      "sector": "seguridad",
+      "keywords": ["chaleco reflectante", "casco de seguridad", "casco homologado", "botiquin", "mascarilla", "guantes", "gafas", "gafa de", "tapones protectores", "protector auditivo", "auricular protector", "arnes", "cinturon", "delantal", "calzado de seguridad", "bota de seguridad", "mono de trabajo", "linea de vida", "extintor", "camilla", "reconocimiento medico", "formacion en seguridad", "equipo de proteccion", "protecciones colectivas", "red de seguridad", "barandilla de seguridad", "caseta de obra", "taquilla", "ducha de obra", "aseo de obra", "senalizacion de seguridad", "cinta de balizamiento"],
+      "subfamilies": [
+        {"id": "epis", "keywords": ["guantes", "mascarilla", "casco", "gafas", "gafa", "arnes", "chaleco", "tapones", "auricular", "botiquin", "delantal", "cinturon", "calzado", "bota", "mono de trabajo", "protector auditivo"]},
+        {"id": "instalaciones_obra", "keywords": ["caseta de obra", "taquilla", "ducha", "aseo", "extintor", "camilla"]},
+        {"id": "protecciones", "keywords": ["barandilla", "red de seguridad", "linea de vida", "protecciones colectivas", "andamio"]},
+        {"id": "formacion", "keywords": ["formacion", "reconocimiento medico"]}
+      ]
+    },
+    {
+      "id": "medio_ambiente",
+      "name": "Medio ambiente y arqueología",
+      "sector": "ambiental",
+      "keywords": ["impacto ambiental", "estudio ambiental", "seguimiento ambiental", "tecnico ambiental", "medioambiental", "medio ambiente", "biodiversidad", "arqueolog", "prospeccion arqueolog", "hidrosiembra", "restauracion ambiental", "gestion de residuos", "transporte de residuos", "residuos", "pva", "fauna", "flora", "medidas correctoras", "medidas compensatorias", "estudio acustico"],
+      "subfamilies": [
+        {"id": "arqueologia", "keywords": ["arqueolog", "prospeccion arqueolog"]},
+        {"id": "residuos", "keywords": ["residuos"]},
+        {"id": "seguimiento", "keywords": ["ambiental", "biodiversidad", "pva", "fauna", "flora", "acustico"]},
+        {"id": "restauracion", "keywords": ["hidrosiembra", "restauracion"]}
+      ]
+    },
+    {
+      "id": "mano_de_obra",
+      "name": "Mano de obra y medios auxiliares",
+      "sector": "general",
+      "keywords": ["tecnico especialista", "tecnico de", "tecnico titulado", "tecnico superior", "peon", "oficial de primera", "oficial 1", "cuadrilla", "encargado", "capataz", "topografo", "ayudante", "operario"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
       "id": "varios",
       "name": "Otros conceptos",
       "sector": "varios",
