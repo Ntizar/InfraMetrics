@@ -118,10 +118,10 @@ VM es el repo.
 ```bash
 # 1. exportar (desde el repo, con el venv)
 ~/.local/share/infra-venv/bin/python scripts/export_publico.py
-#    -> public/datos.json  (dataset completo)
-#    -> public/index.html  (web autocontenida, sin API)
+#    -> public/visor.json  (dataset compacto del visor)
+#    -> public/README.md
 ~/.local/share/infra-venv/bin/python scripts/export_csv.py
-#    -> datos/*.csv  (12 tablas, 441.706 filas; el dataset completo sin JOINs)
+#    -> datos/*.csv  (12 tablas, 449.236 filas; el dataset completo sin JOINs)
 
 # 2. versionar
 git add -A public/ && git commit -m "Datos: snapshot" && git push
@@ -132,10 +132,12 @@ import sys
 sys.path.insert(0, '/home/nan/.hermes/installs/eb669fbe6d861342/environments/ef9774f5f44c44a79097a50989da421e/workspace')
 sys.path.insert(0, '/home/nan/.hermes/plugins')
 import conduit_push.page_tool as page_tool
-html = open('/home/nan/Projects/InfraMetrics/public/index.html').read()
+# la página de Conduit es un redirect mínimo a GitHub Pages (el visor vive en gh-pages)
+url = 'https://ntizar.github.io/InfraMetrics/'
+html = f'<!doctype html><meta http-equiv="refresh" content="0;url={url}"><a href="{url}">InfraMetrics →</a>'
 print(page_tool.handle('conduit_page_publish', {
     'title': 'InfraMetrics · precios reales de obra',
-    'description': 'Snapshot estático: 8.737 expedientes PLACSP, 76.717 observaciones (BC3), conceptos, familias, proyectos, cobertura y metodología.',
+    'description': 'Visor de precios reales de obra (PLACSP, BC3): busca conceptos y construye estadísticas.',
     'html': html,
     'note': 'Snapshot automático',
     'page_id': 'inframetrics-precios-reales-de-obra-7e4b6e',
@@ -148,8 +150,21 @@ pasos. El cron se crea desde Hermes (`cronjob_manage create`, script `inframetri
 `no_agent=true`, `deliver=local`, workdir del repo); si el guard de ciclo de vida no lo escanea,
 se lanza a mano con `bash ~/.hermes/scripts/inframetrics-export.sh`.
 
-La página vive en Conduit Pages: `inframetrics-precios-reales-de-obra-7e4b6e`
-(se ve en Conduit → Pages, y en el chat con `::page{id="…"}`).
+La página vive en dos sitios:
+
+- **GitHub Pages**: <https://ntizar.github.io/InfraMetrics/> (rama `gh-pages`, repo público desde
+  el 14-dic-2026; Pages en repo privado requiere plan Pro). La rama `gh-pages` se regenera con:
+
+  ```bash
+  git clone -q ~/Projects/InfraMetrics /tmp/im-pages && cd /tmp/im-pages
+  git checkout -q --orphan gh-pages && git rm -rqf .
+  cp ~/Projects/InfraMetrics/public/{index.html,visor.css,visor.js,visor.json,README.md} .
+  git add -A && git commit -m 'Pages: snapshot' && git push -f origin gh-pages
+  ```
+
+- **Conduit Pages**: `inframetrics-precios-reales-de-obra-7e4b6e` (se ve en Conduit → Pages y en
+  el chat con `::page{id="…"}`). Es un redirect mínimo a GitHub Pages: el visor estático con
+  `fetch('visor.json')` solo funciona servido por HTTP, no incrustado en Conduit.
 
  Diagnóstico rápido
 

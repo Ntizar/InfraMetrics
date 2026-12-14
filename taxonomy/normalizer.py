@@ -37,14 +37,39 @@ def normalize_unit(raw: str | None) -> str | None:
     return _UNIT_MAP.get(n2)
 
 
+# Un keyword solo cuenta si empieza en frontera de palabra (y admite plural s/es).
+# Sin esto, p. ej. 'ha ' (Hormigón Armado) casaba dentro de «cincha de atado» o «hecha a»
+# y metía muebles, canchas y dinosaurios de madera en el mismo cubo que el HA-25.
+_KW_HA = re.compile(r"(?<![a-z0-9])(?:ha|hm)\s*[- ]?\s*\d{2}(?![a-z0-9])")
+_KW_REBAR = re.compile(r"(?<![a-z0-9])(?:b\s?500|b\s?400)[a-z]?(?![a-z0-9])")
+_KW_RE: dict[str, re.Pattern] = {}
+_KW_HEAD = 170  # la familia se decide por el arranque descriptivo, no por menciones lejanas
+
+
+def _kw_hit(kw: str, t: str) -> bool:
+    kw = (kw or "").strip()
+    if not kw:
+        return False
+    if kw in ("ha-", "ha", "hm-", "hm"):
+        return _KW_HA.search(t) is not None
+    if kw in ("b500", "b400"):
+        return _KW_REBAR.search(t) is not None
+    p = _KW_RE.get(kw)
+    if p is None:
+        p = re.compile(r"(?<![a-z0-9])" + re.escape(kw) + r"(?:s|es)?(?![a-z0-9])")
+        _KW_RE[kw] = p
+    return p.search(t) is not None
+
+
 def classify_family(text_norm: str) -> tuple[str, str, str]:
     """Devuelve (familia, subfamilia, sector). Primer acierto según prioridad del JSON."""
+    t = text_norm[:_KW_HEAD]
     for fam in FAMILIES:
         for kw in fam.get("keywords") or []:
-            if kw in text_norm:
+            if _kw_hit(kw, t):
                 sub = "general"
                 for sf in fam.get("subfamilies") or []:
-                    if any(k in text_norm for k in sf.get("keywords") or []):
+                    if any(_kw_hit(k, t) for k in sf.get("keywords") or []):
                         sub = sf["id"]
                         break
                 return fam["id"], sub, fam.get("sector", "varios")

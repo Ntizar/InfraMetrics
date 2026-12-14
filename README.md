@@ -100,16 +100,18 @@ Variables: `INFRAMETRICS_DB`, `INFRAMETRICS_DATA_DIR`, `INFRAMETRICS_API_PORT`,
 
 ## Datos a GitHub, temporales en la VM
 
+**En vivo: <https://ntizar.github.io/InfraMetrics/>** (rama `gh-pages`, regenerada por `inframetrics-export.sh`).
+
 El repo es la fuente de verdad de **qué hay**; la BD y los blobs (`~/data/inframetrics/`) son
 temporales: se reconstruyen del corpus y de los backups, y lo que sobrevive es el repo.
 
 | Fichero | Qué es |
 |---|---|
-| `public/datos.json` | dataset exportado (resumen, conceptos con estadística, familias, proyectos, cobertura, calidad, metodología) |
-| `public/index.html` | web estática autocontenida (CSS+JS+datos incrustados), sin API |
-| `scripts/export_publico.py` | regenera ambos desde la BD: `python scripts/export_publico.py` |
-| `scripts/plantilla_publico.html` | plantilla de la página |
-| `datos/*.csv` (12 ficheros) | dataset completo: 441.706 filas en 12 tablas (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad) |
+| `public/visor.json` | dataset compacto del visor: catálogos (items, provincias, años, categorías, contratos) + una fila por observación + 300 evidencias (≈4,9 MB) |
+| `public/index.html`, `visor.css`, `visor.js` | visor estático sin dependencias: buscador de conceptos, ficha con distribución/boxplot/histograma/evolución, comparador, constructor de estadísticas por dimensión y métrica, expedientes y metodología — todo calculado en el navegador |
+| `scripts/export_visor.py` | genera `public/visor.json` desde la BD: `python scripts/export_visor.py` |
+| `scripts/export_publico.py` | regenera `public/visor.json` + `public/README.md` (lo llama el cron) |
+| `datos/*.csv` (12 ficheros) | dataset completo: 449.236 filas en 12 tablas (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad) |
 | `scripts/export_csv.py` | regenera los CSV desde la BD |
 
 `~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00) re-exporta, hace commit + push y

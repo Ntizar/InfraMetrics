@@ -93,6 +93,18 @@ class TestNormalizer(unittest.TestCase):
         self.assertEqual(c["family"], "varios")
         self.assertNotEqual(c["item_id"], d["item_id"])
 
+    def test_keyword_frontera(self):
+        # 'ha ' (HA-25) no debe casar dentro de 'cincha ' ni de 'hecha a'; 'hm' tampoco.
+        r = normalizer.normalize_item("Cincha de atado de tutor", "ud")
+        self.assertEqual(r["family"], "varios")
+        r = normalizer.normalize_item("Dinosaurio de madera de robinia con barras de acero", "ud")
+        self.assertNotEqual(r["family"], "hormigones")
+        r = normalizer.normalize_item("Muro de hormigón armado HA-25 con acero B500SD", "m3")
+        self.assertEqual(r["family"], "hormigones")
+        self.assertEqual(r["attributes"].get("resistencia"), "25")
+        r = normalizer.normalize_item("Pletina de acero inoxidable 40x4 mm", "m")
+        self.assertEqual(r["family"], "aceros")
+
     def test_determinista(self):
         a = normalizer.normalize_item("Zahorra artificial ZA-25", "m3")
         b = normalizer.normalize_item("Zahorra artificial ZA-25", "m3")

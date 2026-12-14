@@ -11,10 +11,10 @@ Leyenda: ✅ hecho y probado · 🟡 parcial · ⛔ bloqueado o no iniciado (se 
 | Extracción de varios formatos reales | 🟡 | BC3 (varias versiones Presto, ZIP/RAR) ✅, CSV/XLSX ✅; PDF con texto ⛔; OCR ⛔ |
 | Evidencia documental verificable | ✅ | `price_evidence` 76.717 filas (fragmento exacto), SHA-256, URL oficial, página/línea; `/api/v1/evidence/{id}` devuelve la cadena |
 | Diferencia precios originales vs contractuales | 🟡 | E (proyecto) y D (estimación por baja global) implementadas y separadas; B (oferta/contractual) y A (certificado/liquidado) ⛔ sin corpus |
-| Taxonomía inicial | ✅ | 29 familias (`families.json`), atributos técnicos, ID permanente `IM-…`; «varios» 28 % sin clasificar |
-| Buscador funcional | ✅ | FTS5 + `/api/v1/items?q=` + `buscar.html` |
+| Taxonomía inicial | 🟡 | 29 familias (`families.json`), atributos técnicos, ID permanente `IM-…`; keywords con frontera de palabra desde 14-dic-2026 (`ver normalizer.py`); «varios» ~38 % de partidas sin clasificar; falta granularidad en familias sin atributos |
+| Buscador funcional | ✅ | Visor estático (`public/index.html`): texto + familia + unidad + n mínimo + evidencia + específico/genérico, ordenable; API `/api/v1/items?q=` |
 | Fichas de precios | ✅ | `concepto.html` con mediana, cuartiles, histórico, geografía, evidencia, export |
-| Estadísticas correctamente calculadas | ✅ | `price_statistics` 66.193 filas; percentiles en Python; umbrales de muestra |
+| Estadísticas correctamente calculadas | 🟡 | `price_statistics` 78.472 filas; percentiles en Python; umbrales de muestra. **Pero** 83 % de las observaciones caen en conceptos genéricos (familia+unidad sin atributo): la estadística de esos cubos mezcla partidas heterogéneas y el visor lo avisa |
 | API documentada | ✅ | OpenAPI `/api/docs`, `/api/openapi.json`; v1 completa |
 | MCP probado | ✅ | JSON-RPC initialize/tools/list/tools/call (19 herramientas) contra BD real |
 | Actualización automática | ✅ | Cron Hermes `inframetrics-feed` 04:15, `inframetrics-lote` 04:30, `inframetrics-backup` 03:50 (UTC); copia probada |
@@ -22,7 +22,7 @@ Leyenda: ✅ hecho y probado · 🟡 parcial · ⛔ bloqueado o no iniciado (se 
 | Gestión de errores | ✅ | `ingestion_errors`, `documents.error`, fuente con `recent_errors`, últimos datos válidos conservados |
 | Copias de seguridad | ✅ | Diaria comprimida, probada; retención 14 días |
 | Documentación | ✅ | README + 10 docs + manual operativo + CHANGELOG + `.env.example` |
-| Pruebas | ✅ | 14 unittest (BC3, tabular, normalizer, queries, API) sin red |
+| Pruebas | ✅ | 15 unittest (BC3, tabular, normalizer, queries, API) sin red |
 | Procedimiento de despliegue | 🟡 | Local documentado (`scripts/serve.sh`); despliegue externo ⛔ no autorizado |
 | Procedimiento de recuperación | ✅ | `docs/OPERACION.md` §5 |
 | Informe de costes | ✅ | `docs/COSTES.md` (0 € de IA; 0 tokens) |

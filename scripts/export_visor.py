@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""InfraMetrics — export del dataset del visor (`public/visor.json`).
+
+Formato compacto pensado para calcular en el navegador: una fila por observación
+(`obs`) con índices a catálogos (items, provincias, años, categorías, contratos).
+El visor (`public/index.html`) hace búsqueda y estadística sobre estos arrays.
+
+Uso:
+    ~/.local/share/infra-venv/bin/python scripts/export_visor.py [--out public/visor.json]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+from taxonomy.geography import PROVINCIAS  # noqa: E402
+
+DB = Path("/home/nan/data/inframetrics/inframetrics.db")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(REPO / "public" / "visor.json"))
+    ap.add_argument("--db", default=str(DB))
+    args = ap.parse_args()
+
+    con = sqlite3.connect(args.db)
+    cur = con.cursor()
+
+    prov_nombre = {str(k).zfill(2): (v[0] if isinstance(v, (tuple, list)) else v) for k, v in PROVINCIAS.items()}
+
+    # ---- catálogos -------------------------------------------------------
+    # items con al menos 1 observación
+    items = cur.execute("""
+        SELECT i.id, i.code, i.name, i.family, i.unit
+        FROM items i
+        WHERE i.id IN (SELECT DISTINCT item_id FROM price_observations)
+        ORDER BY i.id
+    """).fetchall()
+    item_idx = {r[0]: n for n, r in enumerate(items)}
+    familias = sorted({r[3] for r in items if r[3]})
+    fam_idx = {f: n for n, f in enumerate(familias)}
+    unidades = sorted({r[4] or "" for r in items})
+    unit_idx = {u: n for n, u in enumerate(unidades)}
+
+    # conceptos "específicos": tienen algún atributo que discrimina el código (HA-25, DN300, AC22…)
+    especificos = {r[0] for r in cur.execute("""
+        SELECT DISTINCT n.item_id FROM normalized_items n
+        JOIN item_attributes a ON a.raw_item_id = n.raw_item_id
+        WHERE a.key IN ('resistencia','dn_mm','pn','sdr','tipo','diametro_mm','formato',
+                        'mezcla','espesor_cm','tipo_riego','elemento')
+    """).fetchall()}
+
+    provs = cur.execute("""
+        SELECT DISTINCT province_code FROM price_observations
+        WHERE province_code IS NOT NULL AND province_code != ''
+        ORDER BY 1
+    """).fetchall()
+    prov_codes = [""] + [r[0] for r in provs]
+    prov_i = {c: n for n, c in enumerate(prov_codes)}
+    provincias = [["", "Sin provincia"]] + [[c, prov_nombre.get(c, c)] for c in prov_codes[1:]]
+
+    anios = [r[0] for r in cur.execute("""
+        SELECT DISTINCT substr(economic_date, 1, 4) FROM price_observations
+        WHERE economic_date IS NOT NULL AND economic_date != ''
+        ORDER BY 1
+    """).fetchall()]
+    anio_i = {y: n for n, y in enumerate(anios)}
+
+    cats = ["E", "D"]
+    cat_i = {c: n for n, c in enumerate(cats)}
+
+    # contratos con observaciones (88)
+    contratos_rows = cur.execute("""
+        SELECT c.id, c.title, c.province_code, substr(c.award_date, 1, 4),
+               c.budget_amount, c.award_amount, c.award_date, c.status
+        FROM contracts c
+        WHERE c.id IN (SELECT DISTINCT contract_id FROM price_observations)
+        ORDER BY c.id
+    """).fetchall()
+    contract_i = {r[0]: n for n, r in enumerate(contratos_rows)}
+    contratos = [[
+        r[0], r[1] or "", prov_i.get(r[2] or "", 0),
+        anio_i.get(r[3] or "", 0), r[4], r[5], r[6] or "", r[7] or ""
+    ] for r in contratos_rows]
+
+    # ---- observaciones ---------------------------------------------------
+    # [itemIdx, price, provIdx, anioIdx, catIdx, contractIdx]
+    obs = []
+    for r in cur.execute("""
+        SELECT item_id, price, province_code, substr(economic_date, 1, 4),
+               evidence_category, contract_id
+        FROM price_observations
+        WHERE price IS NOT NULL AND item_id IS NOT NULL
+        ORDER BY id
+    """):
+        obs.append([
+            item_idx[r[0]],
+            round(r[1], 4) if isinstance(r[1], float) else r[1],
+            prov_i.get(r[2] or "", 0),
+            anio_i.get(r[3] or "", 0),
+            cat_i.get(r[4], 0),
+            contract_i.get(r[5], 0),
+        ])
+
+    # ---- muestra de evidencias (2 por concepto, top 150 por n_obs) ------
+    top150 = cur.execute("""
+        SELECT item_id FROM price_observations
+        GROUP BY item_id ORDER BY count(*) DESC, item_id LIMIT 150
+    """).fetchall()
+    top_ids = [r[0] for r in top150]
+    ph = ",".join("?" for _ in top_ids)
+    ev_rows = cur.execute(f"""
+        SELECT o.item_id, o.price, e.fragment
+        FROM price_observations o
+        JOIN price_evidence e ON e.observation_id = o.id
+        WHERE o.item_id IN ({ph}) AND e.fragment IS NOT NULL AND e.fragment != ''
+        ORDER BY o.item_id, o.id
+    """, top_ids).fetchall()
+    por_item = {}
+    for iid, price, frag in ev_rows:
+        lst = por_item.setdefault(iid, [])
+        if len(lst) < 2:
+            lst.append([item_idx[iid], round(price, 4) if isinstance(price, float) else price, frag[:400]])
+    evidencias = [e for iid in top_ids for e in por_item.get(iid, [])]
+
+    # ---- resumen / calidad / metodología ---------------------------------
+    resumen = dict(zip(
+        ["contratos", "adjudicados", "docs_total", "docs_ok", "raw_items",
+         "obs_total", "obs_e", "obs_d", "items", "contratos_con_precios", "stats", "evidencias"],
+        cur.execute("""
+            SELECT
+              (SELECT count(*) FROM contracts),
+              (SELECT count(*) FROM contracts WHERE award_amount IS NOT NULL),
+              (SELECT count(*) FROM documents),
+              (SELECT count(*) FROM documents WHERE status='ok'),
+              (SELECT count(*) FROM raw_items),
+              (SELECT count(*) FROM price_observations),
+              (SELECT count(*) FROM price_observations WHERE evidence_category='E'),
+              (SELECT count(*) FROM price_observations WHERE evidence_category='D'),
+              (SELECT count(*) FROM items),
+              (SELECT count(DISTINCT contract_id) FROM price_observations),
+              (SELECT count(*) FROM price_statistics),
+              (SELECT count(*) FROM price_evidence)
+        """).fetchone()
+    ))
+    calidad = {
+        "categorias": [
+            {"evidence_category": r[0], "price_type": r[1], "n": r[2]}
+            for r in cur.execute("""
+                SELECT evidence_category, price_type, count(*)
+                FROM price_observations GROUP BY 1, 2 ORDER BY 3 DESC
+            """).fetchall()
+        ],
+        "items_baja_confianza": cur.execute(
+            "SELECT count(*) FROM items WHERE confidence < 0.5").fetchone()[0],
+        "items": cur.execute("SELECT count(*) FROM items").fetchone()[0],
+    }
+    metodologia = {
+        "evidencias": [
+            {"cat": "E", "significado": "Precio de proyecto (BC3 de licitación)", "n": resumen["obs_e"]},
+            {"cat": "D", "significado": "Estimado por baja global del contrato (no observado)", "n": resumen["obs_d"]},
+            {"cat": "A", "significado": "Certificado / liquidado (obra certificada)", "n": None},
+            {"cat": "B", "significado": "Contractual u ofertado (adjudicación con unitarios)", "n": None},
+            {"cat": "C", "significado": "Documentado en memoria de calidades", "n": None},
+        ],
+        "umbrales": {"min_obs": 3, "min_contracts": 2, "confianza_baja": 0.5},
+    }
+
+    out = {
+        "generado": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "resumen": resumen,
+        "calidad": calidad,
+        "metodologia": metodologia,
+        "familias": familias,
+        "unidades": unidades,
+        "provincias": provincias,
+        "anios": anios,
+        "cats": cats,
+        "items": [[r[1] or "", r[2] or "", fam_idx.get(r[3], 0), unit_idx.get(r[4] or "", 0), 1 if r[0] in especificos else 0] for r in items],
+        "obs": obs,
+        "contratos": contratos,
+        "evidencias": evidencias,
+    }
+    blob = json.dumps(out, separators=(",", ":"), ensure_ascii=False)
+    Path(args.out).write_text(blob, encoding="utf-8")
+    print(f"visor.json: {len(blob):,} bytes · items {len(items):,} · obs {len(obs):,} · "
+          f"contratos {len(contratos)} · evidencias {len(evidencias)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

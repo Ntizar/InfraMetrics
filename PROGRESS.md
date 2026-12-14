@@ -1,7 +1,7 @@
 # PROGRESS.md — InfraMetrics
 
 > Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
-> Última actualización: **2026-12-14** (sesión 1: construcción desde cero).
+> Última actualización: **2026-12-14** (tarde: visor nuevo + corrección de taxonomía).
 
 ## 1. Qué existe y funciona HOY
 
@@ -17,9 +17,9 @@
 | Fichas de detalle leídas | 43 (subiendo con `scripts/bulk_detalle.sh`) |
 | Partidas extraídas (`raw_items`) | 68.075 |
 | Observaciones de precio | 76.717 (E=68.075 de proyecto; D=8.642 reconstruidas por baja global) |
-| Conceptos normalizados (`items`) | 19.996 (los no clasificados van uno por descripción, no en cajón único) |
+| Conceptos normalizados (`items`) | 23.889 (los no clasificados van uno por descripción, no en cajón único) |
 | Expedientes con observaciones | 88 con E · 37 con D |
-| Filas de estadística | 66.193 · filas de evidencia 76.717 |
+| Filas de estadística | 78.472 · filas de evidencia 76.717 · `price_statistics` nacional E con n≥3: 1.441 |
 
 Comprobación rápida:
 ```bash
@@ -60,6 +60,31 @@ bash ~/Projects/InfraMetrics/scripts/serve.sh          # 127.0.0.1:8788 (API + w
 bash ~/Projects/InfraMetrics/scripts/bulk_detalle.sh   # lotes de fichas + BC3 (background)
 bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documentos ya descubiertos
 ```
+
+### Visor estático (2026-12-14, tarde)
+
+- **`public/index.html` + `visor.css` + `visor.js` + `visor.json`**: visor sin dependencias que
+  calcula en el navegador sobre las 76.717 observaciones. Secciones: Resumen · Buscar (texto con
+  puntuación por prefijo/contiene y filtros de familia, unidad, n mínimo, evidencia y
+  específico/genérico, con orden por cualquier métrica) · Ficha (boxplot, histograma, mediana por
+  año y por provincia, tabla completa, evidencia, CSV filtrado) · Comparar (hasta 5 conceptos, métricas
+  lado a lado, boxplots con la misma escala) · **Agrupar** (constructor: dimensión = familia /
+  provincia / año / unidad / concepto / evidencia × métrica = n, mediana, media, P25, P75, P90, mín,
+  máx, IQR; filtros; barras + tabla + CSV) · Explorar · Expedientes (88, ordenables) · Metodología.
+- `scripts/export_visor.py` genera `public/visor.json` (≈4,9 MB): catálogos indizados + una fila por
+  observación `[itemIdx, precio, provIdx, añoIdx, catIdx, contratoIdx]`, 300 evidencias, contratos.
+- `scripts/export_publico.py` ahora solo regenera `visor.json` + `public/README.md` (no toca la web).
+  El cron `inframetrics-export.sh` copia los 5 ficheros a `gh-pages` y deja la página de Conduit como
+  redirect a GitHub Pages.
+- **Corrección de taxonomía** (`taxonomy/normalizer.py`): los keywords casaban por subcadena y
+  `'ha '` (hormigón armado) entraba en «cincha de atado», «hecha a», etc., metiendo muebles y
+  canchas en `hormigones-ud` (mediana 11 € con máx. 529.234 €). Ahora: frontera de palabra + plural
+  s/es, `HA/HM` solo con dígitos (`HA-25`), `B500/B400` con sufijo (`B500SD`), y la familia se decide
+  por los primeros 170 caracteres. 21 % de las partidas cambian de familia; test nuevo
+  `test_keyword_frontera` (15 tests OK).
+- **Conceptos genéricos**: los conceptos sin atributo discriminante (p. ej. `hormigones-ud`,
+  `instalaciones_electricas-alumbrado-ud`) agrupan partidas heterogéneas de la familia+unidad; el visor
+  los marca con aviso. Pendiente: granularidad (atributos por familia o agrupación por descripción).
 
 ## 2. Decisiones tomadas (no revisitar sin motivo)
 
