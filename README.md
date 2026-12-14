@@ -109,6 +109,8 @@ temporales: se reconstruyen del corpus y de los backups, y lo que sobrevive es e
 | `public/index.html` | web estática autocontenida (CSS+JS+datos incrustados), sin API |
 | `scripts/export_publico.py` | regenera ambos desde la BD: `python scripts/export_publico.py` |
 | `scripts/plantilla_publico.html` | plantilla de la página |
+| `datos/*.csv` (12 ficheros) | dataset completo: 441.706 filas en 12 tablas (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad) |
+| `scripts/export_csv.py` | regenera los CSV desde la BD |
 
 `~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00) re-exporta, hace commit + push y
 publica una versión nueva de la página de Conduit (`inframetrics-precios-reales-de-obra-7e4b6e`).

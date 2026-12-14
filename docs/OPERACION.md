@@ -120,6 +120,8 @@ VM es el repo.
 ~/.local/share/infra-venv/bin/python scripts/export_publico.py
 #    -> public/datos.json  (dataset completo)
 #    -> public/index.html  (web autocontenida, sin API)
+~/.local/share/infra-venv/bin/python scripts/export_csv.py
+#    -> datos/*.csv  (12 tablas, 441.706 filas; el dataset completo sin JOINs)
 
 # 2. versionar
 git add -A public/ && git commit -m "Datos: snapshot" && git push
