@@ -109,7 +109,47 @@ Prueba sin agente:
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | $PY apps/mcp/server.py
 ```
 
-## 8. Diagnóstico rápido
+## 8. Datos a GitHub y página pública
+
+**Qué es:** el dataset se exporta a ficheros versionables y la web se sirve estática. La BD
+(`~/data/inframetrics/inframetrics.db`) y los blobs pasan a ser temporales: lo que sobrevive a la
+VM es el repo.
+
+```bash
+# 1. exportar (desde el repo, con el venv)
+~/.local/share/infra-venv/bin/python scripts/export_publico.py
+#    -> public/datos.json  (dataset completo)
+#    -> public/index.html  (web autocontenida, sin API)
+
+# 2. versionar
+git add -A public/ && git commit -m "Datos: snapshot" && git push
+
+# 3. publicar la página de Conduit (nueva versión)
+~/.local/share/infra-venv/bin/python - <<'PY'
+import sys
+sys.path.insert(0, '/home/nan/.hermes/installs/eb669fbe6d861342/environments/ef9774f5f44c44a79097a50989da421e/workspace')
+sys.path.insert(0, '/home/nan/.hermes/plugins')
+import conduit_push.page_tool as page_tool
+html = open('/home/nan/Projects/InfraMetrics/public/index.html').read()
+print(page_tool.handle('conduit_page_publish', {
+    'title': 'InfraMetrics · precios reales de obra',
+    'description': 'Snapshot estático: 8.737 expedientes PLACSP, 76.717 observaciones (BC3), conceptos, familias, proyectos, cobertura y metodología.',
+    'html': html,
+    'note': 'Snapshot automático',
+    'page_id': 'inframetrics-precios-reales-de-obra-7e4b6e',
+}, session_id=None)[:300])
+PY
+```
+
+Automático: `~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00, `no_agent`) hace los tres
+pasos. El cron se crea desde Hermes (`cronjob_manage create`, script `inframetrics-export.sh`,
+`no_agent=true`, `deliver=local`, workdir del repo); si el guard de ciclo de vida no lo escanea,
+se lanza a mano con `bash ~/.hermes/scripts/inframetrics-export.sh`.
+
+La página vive en Conduit Pages: `inframetrics-precios-reales-de-obra-7e4b6e`
+(se ve en Conduit → Pages, y en el chat con `::page{id="…"}`).
+
+ Diagnóstico rápido
 
 ```bash
 # ¿La API responde? ¿Qué hay en la BD?
