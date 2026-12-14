@@ -1,6 +1,6 @@
 # Datos exportados — InfraMetrics
 
-Snapshot del 2026-12-14 18:47 UTC. Regenerable con `scripts/export_csv.py` (fuente: la BD; el repo es la copia que sobrevive).
+Snapshot del 2026-12-14 20:25 UTC. Regenerable con `scripts/export_csv.py` (fuente: la BD; el repo es la copia que sobrevive).
 
 | Fichero | Filas | Qué es |
 |---|---|---|

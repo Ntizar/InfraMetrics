@@ -1,6 +1,6 @@
 # public/ — snapshot estático
 
-Generado el 2026-12-14 18:47:33 UTC por `scripts/export_publico.py`.
+Generado el 2026-12-14 20:25:11 UTC por `scripts/export_publico.py`.
 
 - `index.html`: web estática autocontenida (datos incrustados, sin API ni dependencias).
 - `datos.json`: el dataset en JSON (resumen, conceptos, familias, proyectos, cobertura, calidad, metodología).
