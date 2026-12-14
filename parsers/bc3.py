@@ -162,18 +162,45 @@ class BC3:
 
 
 def _decode(data: bytes) -> tuple[str, str]:
-    """Decodifica respetando ~V/JUEGO_CARACTERES. Devuelve (texto, charset)."""
+    """Decodifica respetando el juego de caracteres de la cabecera ~V. Devuelve (texto, charset).
+
+    La ~V trae el campo de juego de caracteres en cualquier posición (p. ej.
+    ``~V|Empresa|FIEBDC-3/2016|Programa||ANSI|Presupuesto|2|``). Se busca ese
+    token; si no viene, se prueba utf-8 → cp1252 → cp850.
+    """
     head = data[:4000].decode("latin-1", errors="replace")
-    m = re.search(r"~V\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|([^|]*)\|", head)
-    declared = (m.group(1).strip().upper() if m else "")
+    declared = ""
+    m = re.search(r"~V\|([^\r\n]*)", head)
+    if m:
+        for fld in m.group(1).split("|"):
+            f = fld.strip().upper()
+            if f in ("ANSI", "WINDOWS-1252", "CP1252", "1252"):
+                declared = "ANSI"
+                break
+            if f in ("UTF-8", "UTF8"):
+                declared = "UTF-8"
+                break
+            if f in ("850", "CP850"):
+                declared = "850"
+                break
+            if f in ("437", "CP437"):
+                declared = "437"
+                break
+            if f in ("LATIN-1", "LATIN1", "ISO-8859-1", "ISO8859-1"):
+                declared = "LATIN-1"
+                break
     if data.startswith(b"\xef\xbb\xbf"):
         return data.decode("utf-8-sig", errors="replace"), "UTF-8"
     if declared == "ANSI":
+        # "ANSI" en los BC3 españoles es cp1252; los bytes raros (0x81, 0x8D…) se sustituyen
+        # en vez de caer a cp850 (que convertía «ó» en «¾» y estropeaba 53 documentos).
         return data.decode("cp1252", errors="replace"), "cp1252"
-    if declared in ("850", "CP850"):
+    if declared == "850":
         return data.decode("cp850", errors="replace"), "cp850"
-    if declared in ("437", "CP437"):
+    if declared == "437":
         return data.decode("cp437", errors="replace"), "cp437"
+    if declared == "LATIN-1":
+        return data.decode("latin-1"), "latin-1"
     for enc in ("utf-8", "cp1252", "cp850"):
         try:
             return data.decode(enc), enc

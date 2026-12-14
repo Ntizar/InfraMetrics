@@ -107,11 +107,11 @@ temporales: se reconstruyen del corpus y de los backups, y lo que sobrevive es e
 
 | Fichero | Qué es |
 |---|---|
-| `public/visor.json` | dataset compacto del visor: catálogos (items, provincias, años, categorías, contratos con url, documentos con url) + una fila por observación (con índice de documento original) + 300 evidencias (≈8,2 MB) |
+| `public/visor.json` | dataset compacto del visor: catálogos (items con descripción, provincias, años, categorías, contratos con url, documentos con url) + una fila por observación (con índice de documento original) + 300 evidencias (≈12,4 MB) |
 | `public/index.html`, `visor.css`, `visor.js` | visor estático sin dependencias: buscador de conceptos, ficha con distribución/boxplot/histograma/evolución, comparador, constructor de estadísticas por dimensión y métrica, expedientes y metodología — todo calculado en el navegador |
 | `scripts/export_visor.py` | genera `public/visor.json` desde la BD: `python scripts/export_visor.py` |
 | `scripts/export_publico.py` | regenera `public/visor.json` + `public/README.md` (lo llama el cron) |
-| `datos/*.csv` (12 ficheros) | dataset completo: 657.231 filas en 12 tablas (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad). `observaciones.csv` incluye `contract_url`, `document_url` y `document_title` |
+| `datos/*.csv` (12 ficheros) | dataset completo: 654.405 filas en 12 tablas (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad). `observaciones.csv` incluye `contract_url`, `document_url` y `document_title` |
 | `scripts/export_csv.py` | regenera los CSV desde la BD |
 
 `~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00) re-exporta, hace commit + push y

@@ -136,6 +136,16 @@ class TestBC3(unittest.TestCase):
         self.assertEqual(set(b.budget_leaves()), {"P01", "P02"})
         self.assertEqual(b.concepts["CAP.01#"].kind, "capitulo")
 
+    def test_decode_cabecera_ansi(self):
+        # ~V con el charset en un campo interior (formato CYPE) y un byte inválido en cp1252:
+        # debe decodificar como cp1252 y no caer a cp850 (que convierte «ó» en «¾»).
+        txt = ("~V|CYPE|FIEBDC-3/2016|Programa||ANSI|Presupuesto|2|\r\n"
+               "~T|x|Demolici\u00f3n de pozo\r\n")
+        data = txt.encode("cp1252") + b"\x81"
+        text, enc = bc3._decode(data)
+        self.assertEqual(enc, "cp1252")
+        self.assertIn("Demolici\u00f3n", text)
+
     def test_consultas(self):
         con = connect()
         items = queries.list_items(con, q="hormigon")

@@ -13,8 +13,9 @@ Leyenda: ✅ hecho y probado · 🟡 parcial · ⛔ bloqueado o no iniciado (se 
 | Diferencia precios originales vs contractuales | 🟡 | E (proyecto) y D (estimación por baja global) implementadas y separadas; B (oferta/contractual) y A (certificado/liquidado) ⛔ sin corpus |
 | Taxonomía inicial | 🟡 | 29 familias (`families.json`), atributos técnicos, ID permanente `IM-…`; keywords con frontera de palabra desde 14-dic-2026 (`ver normalizer.py`); «varios» ~38 % de partidas sin clasificar; falta granularidad en familias sin atributos |
 | Buscador funcional | ✅ | Visor estático (`public/index.html`): texto + familia + unidad + n mínimo + evidencia + específico/genérico, ordenable; API `/api/v1/items?q=` |
-| Fichas de precios | ✅ | `concepto.html` con mediana, cuartiles, histórico, geografía, evidencia, export |
-| Estadísticas correctamente calculadas | 🟡 | `price_statistics` 135.448 filas (nacional E n≥3: 4.555); percentiles en Python; umbrales de muestra. El atributo `subtipo` (primer objeto de la descripción) saca 73.830 obs del cajón genérico, **pero** quedan cubos familia+unidad heterogéneos (p. ej. `jardineria-plantacion-ud`, 2.755 obs) y el visor avisa en ellos |
+| Fichas de precios | ✅ | `concepto.html` con mediana, cuartiles, histórico, geografía, evidencia, export; en el visor: descripción más habitual del BC3, nº de descripciones, alternativas de la misma familia/unidad, tabla de observaciones con enlaces al original y CSV filtrado |
+| Constructor de presupuesto | 🟡 | Cesta en el visor (`#/presupuesto`): concepto × cantidad con mediana E nacional, total, banda P25–P75 y CSV; persiste en `localStorage`. Faltan descomposición por partida (materiales + mano de obra + maquinaria), rendimientos y aplicar filtros de año/provincia al presupuesto |
+| Estadísticas correctamente calculadas | 🟡 | `price_statistics` 133.405 filas (nacional E n≥3: 4.579); percentiles en Python; umbrales de muestra. El atributo `subtipo` (primer objeto de la descripción) saca 74.849 obs del cajón genérico, **pero** quedan cubos familia+unidad heterogéneos (p. ej. `jardineria-plantacion-ud`, 2.759 obs) y el visor avisa en ellos |
 | API documentada | ✅ | OpenAPI `/api/docs`, `/api/openapi.json`; v1 completa |
 | MCP probado | ✅ | JSON-RPC initialize/tools/list/tools/call (19 herramientas) contra BD real |
 | Actualización automática | ✅ | Cron Hermes `inframetrics-feed` 04:15, `inframetrics-lote` 04:30, `inframetrics-backup` 03:50 (UTC); copia probada |
@@ -39,8 +40,8 @@ Leyenda: ✅ hecho y probado · 🟡 parcial · ⛔ bloqueado o no iniciado (se 
 3. **OCR**: sin corpus escaneado prioritario; pendiente.
 4. **Histórico 2018-2025**: el conector admite los ZIP mensuales; el backfill es cuestión de tiempo
    (descargar, ingerir, ficha de detalle) y de vigilar el disco (1,4 GB libres).
-5. **Cobertura**: 87 expedientes con precios (Fase 2 pide 100). No se declara alcanzada; los lotes
-   siguen en marcha.
+5. **Cobertura**: 149 expedientes con precios (Fase 2 pide 100) ✅; quedan 1.589 fichas candidatas
+   con BC3 anunciado por leer.
 6. **Muestras por concepto**: la mayoría de conceptos no clasificados tienen 1-3 observaciones; las
    estadísticas con n<3 o proyectos<2 se marcan como muestra insuficiente y no se usan como referencia.
 7. **Benchmarks €/km, €/m², €/hab-eq**: sin denominadores extraídos con evidencia; endpoint devuelve

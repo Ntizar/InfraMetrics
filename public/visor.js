@@ -35,6 +35,7 @@ let OBS = [];          // OBS[itemIdx] = [[price, provIdx, yearIdx, catIdx, cont
 let CONTRACTS = [];    // {i, id, title, provIdx, yearIdx, budget, award, date, status, url, nObs}
 let DOCS = [];         // [title, url, format] — documento original de la observación
 let OBSV = { idx: -1, sort: 'price', dir: 'desc', limit: 100 };
+let ITEM_NE = [];      // nº de observaciones de categoría E por concepto
 let YEARS = [];        // números
 let CATS = ['E', 'D'];
 let AGG = null;        // agregados generales
@@ -110,10 +111,17 @@ function prep() {
   CATS = D.cats || ['E', 'D'];
   ITEMS = D.items.map((x, i) => {
     const code = x[0] || '', name = x[1] || '', fam = D.familias[x[2]] || '', unit = D.unidades[x[3]] || '';
-    return { i, code, name, famIdx: x[2], fam, unit, spec: !!x[4], nn: norm(name), nc: norm(code), nf: norm(fam) };
+    const desc = x[5] || '', ndesc = x[6] || 0;
+    return { i, code, name, famIdx: x[2], fam, unit, spec: !!x[4], desc, ndesc,
+             nn: norm(name), nc: norm(code), nf: norm(fam), nd: norm(desc) };
   });
   OBS = Array.from({ length: ITEMS.length }, () => []);
-  for (const o of D.obs) OBS[o[0]].push([o[1], o[2], o[3], o[4], o[5], o[6]]);
+  ITEM_NE = new Array(ITEMS.length).fill(0);
+  const catE = CATS.indexOf('E');
+  for (const o of D.obs) {
+    OBS[o[0]].push([o[1], o[2], o[3], o[4], o[5], o[6]]);
+    if (o[4] === catE) ITEM_NE[o[0]]++;
+  }
   DOCS = D.documentos || [];
 
   const nObsC = new Array(D.contratos.length).fill(0);
@@ -275,13 +283,14 @@ const NAV = [
   ['stats', 'Estadísticas', '▥'],
   ['comparar', 'Comparar', '⇄'],
   ['agrupar', 'Agrupar', '⊞'],
+  ['presupuesto', 'Presupuesto', '€'],
   ['explorar', 'Explorar', '◎'],
   ['proyectos', 'Proyectos', '▦'],
   ['metodologia', 'Metodología', '§'],
 ];
 const TITLES = {
   resumen: 'Resumen', buscar: 'Buscar conceptos', stats: 'Estadísticas del concepto',
-  comparar: 'Comparar conceptos', agrupar: 'Constructor de estadísticas',
+  comparar: 'Comparar conceptos', agrupar: 'Constructor de estadísticas', presupuesto: 'Presupuesto',
   explorar: 'Explorar el catálogo', proyectos: 'Expedientes con precios', metodologia: 'Metodología',
 };
 
@@ -307,7 +316,8 @@ function buildHash(path, q) {
 function go(path, q) { location.hash = buildHash(path, q); }
 
 function renderNav(sec) {
-  $('#nav').innerHTML = NAV.map(([k, label, ic]) => `<a href="#/${k}" class="${k === sec ? 'on' : ''}"><span class="ic">${ic}</span>${label}</a>`).join('');
+  const nCesta = cestaCodigos().length;
+  $('#nav').innerHTML = NAV.map(([k, label, ic]) => `<a href="#/${k}" class="${k === sec ? 'on' : ''}"><span class="ic">${ic}</span>${label}${k === 'presupuesto' && nCesta ? ` <span class="tag" style="margin-left:auto">${nCesta}</span>` : ''}</a>`).join('');
   $('#title').textContent = TITLES[sec] || 'InfraMetrics';
   $('#foot').innerHTML = `snapshot <b>${esc((D.generado || '').slice(0, 10))}</b><br>${fmtInt(D.resumen.obs_total)} obs · ${fmtInt(D.resumen.items)} conceptos<br>PLACSP · datos públicos`;
 }
@@ -322,6 +332,7 @@ function render() {
     if (sec === 'resumen') html = viewResumen(q, parts);
     else if (sec === 'buscar') html = viewBuscar(q, parts);
     else if (sec === 'stats') html = viewStats(q, parts);
+    else if (sec === 'presupuesto') html = viewPresupuesto(q, parts);
     else if (sec === 'comparar') html = viewComparar(q, parts);
     else if (sec === 'agrupar') html = viewAgrupar(q, parts);
     else if (sec === 'explorar') html = viewExplorar(q, parts);
@@ -353,11 +364,15 @@ function render() {
       go('agrupar', Object.assign({}, cur.q, { dim: AG.dim, met: AG.met, [el.id.slice(2)]: el.value }));
     } else if (sec === 'proyectos' && el.id === 'p-flt') {
       PJ.q = el.value; renderProyectosTable();
+    } else if (sec === 'presupuesto' && el.classList && el.classList.contains('cqty')) {
+      const a = cestaGet(); const ent = a.find((x) => x.code === el.dataset.code);
+      if (ent) { ent.qty = Math.max(0, +el.value || 0); cestaSet(a); render(); }
     }
   };
   try {
     if (sec === 'buscar') wireBuscar();
     else if (sec === 'stats') wireStats(parts[1]);
+    else if (sec === 'presupuesto') wirePresupuesto();
     else if (sec === 'comparar') wireComparar(q);
     else if (sec === 'agrupar') wireAgrupar(q);
     else if (sec === 'proyectos') wireProyectos();
@@ -440,6 +455,7 @@ function searchItems(s) {
         else if (it.nn.includes(t)) ts = 45;
         if (it.nc.includes(t)) ts = Math.max(ts, 30);
         if (it.nf.includes(t)) ts = Math.max(ts, 12);
+        if (it.nd && it.nd.includes(t)) ts = Math.max(ts, 28);
         if (!ts) { ok = false; break; }
         sc += ts;
       }
@@ -543,7 +559,7 @@ function renderSearchResults() {
       const p25 = st ? fmtN(st.p25) : '—', p75 = st ? fmtN(st.p75) : '—';
       const gen = r.it.spec ? '' : '<span class="tag" style="margin-left:6px" title="Concepto genérico: agrupa partidas de la familia y unidad sin atributos discriminantes (HA-25, DN300…)">genérico</span>';
       return `<tr class="click" data-i="${r.it.i}">
-        <td><div class="nm">${esc(r.it.name)}${gen}</div><div class="cd">${esc(r.it.code)}</div></td>
+        <td><div class="nm">${esc(r.it.name)}${gen}</div><div class="cd">${esc(r.it.code)}</div>${r.it.desc ? `<div class="small muted" style="max-width:560px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(r.it.desc)}">${esc(r.it.desc)}</div>` : ''}</td>
         <td><span class="tag">${esc(r.it.fam)}</span></td>
         <td>${esc(r.it.unit || '—')}</td>
         <td class="num">${r.n ? fmtInt(r.n) : '—'}</td>
@@ -640,6 +656,24 @@ function statTableHTML(st) {
   </tbody></table>`;
 }
 
+function altItems(idx) {
+  const it = ITEMS[idx];
+  const cand = [];
+  for (const o of ITEMS) {
+    if (o.i === idx || o.famIdx !== it.famIdx || o.unit !== it.unit || !ITEM_NE[o.i]) continue;
+    cand.push(o);
+  }
+  cand.sort((a, b) => ITEM_NE[b.i] - ITEM_NE[a.i]);
+  const out = [];
+  for (const o of cand.slice(0, 14)) {
+    const st = itemStats(o.i, 'E');
+    if (!st || !st.n) continue;
+    out.push({ it: o, st, n: st.n });
+  }
+  out.sort((a, b) => b.n - a.n);
+  return out.slice(0, 8);
+}
+
 function viewStats(q, parts) {
   const idx = parts[1] !== undefined ? +parts[1] : NaN;
   if (!ITEMS[idx]) {
@@ -660,6 +694,11 @@ function viewStats(q, parts) {
   const arr = filterObs(OBS[idx], f);
   const st = arr.length ? statsOf(arr.map((o) => o[0]), new Set(arr.map((o) => o[4])).size) : null;
   const total = OBS[idx].length;
+  const alts = altItems(idx);
+  const altBlock = alts.length ? `<div class="card" style="margin-top:12px"><h3>Alternativas <span class="muted" style="font-weight:400;font-size:11.5px">· misma familia (${esc(it.fam)}) y unidad (${esc(it.unit || '—')}), con observaciones de proyecto</span></h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto</th><th class="num">n</th><th class="num">Expedientes</th><th class="num">Mediana</th><th class="num">P25 – P75</th></tr></thead><tbody>
+    ${alts.map((r) => `<tr><td><a href="#/stats/${r.it.i}" style="color:inherit;text-decoration:underline dotted">${esc(r.it.name)}</a></td><td class="num">${fmtInt(r.n)}</td><td class="num">${r.st && r.st.contracts != null ? fmtInt(r.st.contracts) : '—'}</td><td class="num"><b>${r.st ? fmtN(r.st.median) : '—'}</b></td><td class="num">${r.st ? fmtShort(r.st.p25) + ' – ' + fmtShort(r.st.p75) : '—'}</td></tr>`).join('')}
+    </tbody></table></div></div>` : '';
 
   let body = '';
   if (!st) {
@@ -702,7 +741,7 @@ function viewStats(q, parts) {
     <div class="grid2">
       <div class="card"><h3>Estadísticas completas</h3>${statTableHTML(st)}</div>
       <div class="card"><h3>Evidencia</h3>
-        ${(D.evidencias || []).filter((e) => e[0] === idx).map((e) => `${evHTML(e, it)}`).join('') || '<div class="empty">Sin muestra de evidencia para este concepto.<br>El fragmento de las 76.717 observaciones está en <a href="https://github.com/Ntizar/InfraMetrics/blob/main/datos/evidencias.csv" target="_blank" rel="noopener" style="color:var(--acc)">datos/evidencias.csv</a>.</div>'}
+        ${(D.evidencias || []).filter((e) => e[0] === idx).map((e) => `${evHTML(e, it)}`).join('') || '<div class="empty">Sin muestra de evidencia para este concepto.<br>El fragmento de las ${fmtInt(D.resumen.obs_total)} observaciones está en <a href="https://github.com/Ntizar/InfraMetrics/blob/main/datos/evidencias.csv" target="_blank" rel="noopener" style="color:var(--acc)">datos/evidencias.csv</a>.</div>'}
         <div class="chips" style="margin-top:8px">${byCat.map((g) => `<span class="chip">${esc(g.k)}: <b>${fmtInt(g.st.n)}</b> obs · mediana <b>${fmtN(g.st.median)}</b></span>`).join('')}</div>
       </div>
     </div>
@@ -727,9 +766,16 @@ function viewStats(q, parts) {
     <span class="chip">n total <b>${fmtInt(total)}</b></span>
     <span class="chip ${it.spec ? 'acc' : ''}" title="${it.spec ? 'Tiene atributo discriminante (resistencia, DN, espesor…)' : 'Agrupa partidas de la familia y unidad sin atributos discriminantes'}">${it.spec ? 'concepto específico' : 'concepto genérico'}</span>
   </div>
+  ${it.desc ? `<div class="card" style="margin:10px 0 0"><div class="small muted">Descripción más habitual en los BC3${it.ndesc ? ' · ' + fmtInt(it.ndesc) + ' descripciones distintas' : ''}</div><div style="margin-top:4px;font-size:14.5px;line-height:1.5">${esc(it.desc)}${it.desc.length >= 170 ? '…' : ''}</div></div>` : ''}
+  <div class="pill-row" style="margin:8px 0 0">
+    <label class="fld">Cantidad en el presupuesto<input id="cante" type="number" min="0" step="any" value="1" style="width:96px"></label>
+    <button class="btn on" data-act="addcesta">Añadir al presupuesto</button>
+    <a class="btn" href="#/presupuesto">Ver presupuesto (${cestaCodigos().length}) →</a>
+  </div>
   ${it.spec ? '' : '<div class="banner"><div class="t">Concepto genérico</div><div class="small muted">Agrupa todas las partidas de la familia <b>' + esc(it.fam) + '</b> con unidad <b>' + esc(it.unit || '—') + '</b> que no traen atributos discriminantes (HA-25, DN300, espesor…). Por eso el rango puede ser muy amplio: usa la mediana, mira la evidencia y contrasta con conceptos específicos de la misma familia.</div></div>'}
   ${filtrosHTML(q)}
-  ${body}`;
+  ${body}
+  ${altBlock}`;
 }
 
 function renderObsTable(idx) {
@@ -777,6 +823,15 @@ function wireStats(idStr) {
       renderObsTable(idx);
       return;
     }
+    const ac = e.target.closest('[data-act="addcesta"]');
+    if (ac) {
+      const qe = $('#cante');
+      const qty = qe ? (+qe.value || 1) : 1;
+      addCesta(ITEMS[idx].code, qty);
+      ac.textContent = '✓ añadido al presupuesto';
+      setTimeout(() => { if (ac.isConnected) ac.textContent = 'Añadir al presupuesto'; }, 1200);
+      return;
+    }
     const b = e.target.closest('[data-act="csv"]');
     if (!b) return;
     const it = ITEMS[idx];
@@ -790,6 +845,96 @@ function wireStats(idStr) {
       rows.push([it.name, it.code, it.fam, it.unit, YEARS[o[2]], D.provincias[o[1]][1], CATS[o[3]], o[0], c ? c.id : '', c ? c.url : '', doc ? doc[0] : '', doc ? doc[1] : '']);
     }
     downloadCSV('inframetrics_' + it.code + '.csv', rows);
+  };
+}
+
+/* ------------------------------ PRESUPUESTO (cesta) ------------------------------ */
+function cestaGet() {
+  try {
+    const a = JSON.parse(localStorage.getItem('im-cesta') || '[]');
+    return Array.isArray(a) ? a.filter((x) => x && x.code) : [];
+  } catch (e) { return []; }
+}
+function cestaSet(a) {
+  try { localStorage.setItem('im-cesta', JSON.stringify(a)); } catch (e) {}
+}
+function cestaCodigos() { return cestaGet().map((x) => x.code); }
+function addCesta(code, qty) {
+  const a = cestaGet();
+  const ent = a.find((x) => x.code === code);
+  if (ent) ent.qty = (+ent.qty || 0) + (+qty || 0);
+  else a.push({ code, qty: +qty || 1 });
+  cestaSet(a);
+  renderNav(parseHash().parts[0] || 'resumen');
+}
+function cestaItems() {
+  const porCodigo = new Map();
+  for (const it of ITEMS) porCodigo.set(it.code, it);
+  const out = [];
+  for (const ent of cestaGet()) {
+    const it = porCodigo.get(ent.code);
+    if (!it) continue;
+    out.push({ it, qty: +ent.qty || 0, st: itemStats(it.i, 'E') });
+  }
+  return out;
+}
+function viewPresupuesto() {
+  const rows = cestaItems();
+  if (!rows.length) {
+    return `<div class="card"><h2>Presupuesto</h2>
+      <p class="muted">Aún no has añadido conceptos. Busca un concepto, abre su ficha y pulsa <b>Añadir al presupuesto</b>: aquí se multiplica por la cantidad y se suma todo.</p>
+      <div class="pill-row"><a class="btn on" href="#/buscar">Buscar conceptos</a></div>
+      <p class="small muted">Los importes usan la <b>mediana nacional</b> de las observaciones de proyecto (categoría E) de cada concepto, con su banda P25–P75. Es una estimación de orden de magnitud, no un proyecto: cada fila enlaza a su ficha, donde puedes filtrar por año y provincia y ver las observaciones con su documento original.</p></div>`;
+  }
+  let tot = 0, t25 = 0, t75 = 0, sin = 0;
+  const trs = rows.map(({ it, qty, st }) => {
+    const imp = st ? st.median * qty : null;
+    if (st && st.p25 != null) { tot += imp; t25 += st.p25 * qty; t75 += st.p75 * qty; } else sin++;
+    return `<tr>
+      <td><a href="#/stats/${it.i}" style="color:inherit;text-decoration:underline dotted"><b>${esc(it.name)}</b></a><div class="cd">${esc(it.code)}</div></td>
+      <td>${esc(it.unit || '—')}</td>
+      <td class="num"><input class="cqty" data-code="${esc(it.code)}" type="number" step="any" min="0" value="${qty}" style="width:80px;text-align:right"></td>
+      <td class="num">${st ? fmtN(st.median) : '—'}</td>
+      <td class="num">${st ? fmtInt(st.n) : '0'}</td>
+      <td class="num"><b>${imp != null ? fmtN(imp) + ' €' : '—'}</b></td>
+      <td class="num">${st ? fmtShort(st.p25 * qty) + ' – ' + fmtShort(st.p75 * qty) : '—'}</td>
+      <td><button class="btn sm" data-act="quitar" data-code="${esc(it.code)}" title="Quitar del presupuesto">✕</button></td>
+    </tr>`;
+  }).join('');
+  return `
+  <h2>Presupuesto <span class="muted" style="font-weight:400;font-size:14px">· ${rows.length} conceptos</span></h2>
+  <div class="tiles">
+    <div class="tile main"><div class="k">Total (mediana)</div><div class="v">${fmtN(tot)} €</div></div>
+    <div class="tile"><div class="k">Banda P25 – P75</div><div class="v">${fmtShort(t25)} – ${fmtShort(t75)} €</div></div>
+    <div class="tile"><div class="k">Sin precio (n &lt; 3)</div><div class="v">${sin}</div></div>
+  </div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto</th><th>Ud</th><th class="num">Cantidad</th><th class="num">Mediana €/ud</th><th class="num">n</th><th class="num">Importe</th><th class="num">P25 – P75</th><th></th></tr></thead>
+  <tbody>${trs}</tbody></table></div>
+  <div class="pill-row" style="margin-top:12px">
+    <button class="btn sm" data-act="csvp">Descargar presupuesto (CSV)</button>
+    <button class="btn sm" data-act="vaciar">Vaciar</button>
+    <a class="btn sm" href="#/buscar">Seguir añadiendo →</a>
+  </div>
+  <p class="small muted">Mediana y cuantiles de las observaciones de proyecto (categoría E) del concepto, todos los años y provincias. Cambia la cantidad y el total se recalcula. Cada concepto enlaza a su ficha para filtrar y ver las observaciones con su documento original.</p>`;
+}
+function wirePresupuesto() {
+  const view = $('#view');
+  view.onclick = (e) => {
+    const rm = e.target.closest('[data-act="quitar"]');
+    if (rm) { cestaSet(cestaGet().filter((x) => x.code !== rm.dataset.code)); render(); return; }
+    if (e.target.closest('[data-act="vaciar"]')) {
+      if (confirm('¿Vaciar el presupuesto?')) { cestaSet([]); render(); }
+      return;
+    }
+    if (e.target.closest('[data-act="csvp"]')) {
+      const rows = [['concepto', 'codigo', 'unidad', 'cantidad', 'mediana_eur_ud', 'p25', 'p75', 'n_obs', 'expedientes', 'importe_mediana', 'importe_p25', 'importe_p75']];
+      for (const { it, qty, st } of cestaItems()) {
+        rows.push([it.name, it.code, it.unit, qty, st ? st.median : '', st ? st.p25 : '', st ? st.p75 : '',
+          st ? st.n : 0, st && st.contracts != null ? st.contracts : '',
+          st ? st.median * qty : '', st ? st.p25 * qty : '', st ? st.p75 * qty : '']);
+      }
+      downloadCSV('inframetrics_presupuesto.csv', rows);
+    }
   };
 }
 

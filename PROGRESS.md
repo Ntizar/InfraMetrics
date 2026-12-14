@@ -18,9 +18,9 @@
 | Fichas de detalle leídas | 159 · 5.132 documentos de ficha (lotes con `scripts/bulk_bc3_scrape.py --workers 3`) |
 | Partidas extraídas (`raw_items`) | 94.034 |
 | Observaciones de precio | 128.635 (E=94.034 de proyecto; D=34.601 reconstruidas por baja global) |
-| Conceptos normalizados (`items`) | 36.748 (9.167 con `subtipo`; 73.830 obs en cajones más finos. Los `varios`, uno por descripción) |
+| Conceptos normalizados (`items`) | 35.965 (9.079 con `subtipo`; 74.849 obs en cajones más finos. Los `varios`, uno por descripción) |
 | Expedientes con observaciones | 149 con E · 98 con D |
-| Filas de estadística | 135.448 · filas de evidencia 94.034 · `price_statistics` nacional E con n≥3: 4.555 |
+| Filas de estadística | 133.405 · filas de evidencia 94.034 · `price_statistics` nacional E con n≥3: 4.579 |
 
 Comprobación rápida:
 ```bash
@@ -73,15 +73,17 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   lado a lado, boxplots con la misma escala) · **Agrupar** (constructor: dimensión = familia /
   provincia / año / unidad / concepto / evidencia × métrica = n, mediana, media, P25, P75, P90, mín,
   máx, IQR; filtros; barras + tabla + CSV) · Explorar · Expedientes (149, ordenables, con enlace a la
-  ficha PLACSP) · Metodología.
+  ficha PLACSP) · **Presupuesto** (cesta de conceptos con cantidades: importe, total y banda
+  P25–P75, CSV) · Metodología.
 - **Trazabilidad en la UI (2026-12-14 noche)**: cada observación lleva `docIdx` (documento original);
   la ficha pinta enlaces «documento original ↗» y «ficha del expediente ↗» en la tabla de
   observaciones y en las evidencias; el CSV filtrado añade `url_expediente`, `documento`,
   `url_documento`; `observaciones.csv` añade `contract_url`, `document_url`, `document_title`.
   Verificado con curl: las URLs GetDocumentByIdServlet y docAccCmpnt devuelven 200.
-- `scripts/export_visor.py` genera `public/visor.json` (≈8,2 MB): catálogos indizados + una fila por
+- `scripts/export_visor.py` genera `public/visor.json` (≈12,4 MB): catálogos indizados + una fila por
   observación `[itemIdx, precio, provIdx, añoIdx, catIdx, contratoIdx, docIdx]`, catálogo
-  `documentos` (título, url, formato), 300 evidencias con contrato/documento/página, contratos con url.
+  `documentos` (título, url, formato), 300 evidencias con contrato/documento/página, contratos con url;
+  cada item lleva `desc` (descripción más frecuente del BC3, 170 chars) y `ndesc`.
 - `scripts/export_publico.py` ahora solo regenera `visor.json` + `public/README.md` (no toca la web).
   El cron `inframetrics-export.sh` copia los 5 ficheros a `gh-pages` y deja la página de Conduit como
   redirect a GitHub Pages.
@@ -97,8 +99,8 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   sustantivo con contenido de la descripción (saltando verbos y palabras vacías) y lo mete en el
   código y en el nombre: `carpinterias-puerta-ud` (409 obs), `valvulas-valvula-ud` (730),
   `instalaciones_electricas-alumbrado-luminaria-ud` (924), `drenaje-sumidero-rejilla-ud` (452). Efecto:
-  9.167 items y 73.830 obs (57 %) salen del cajón genérico; `price_statistics` nacional E con n≥3 pasa
-  de 1.441 a **4.555**. El visor ya no pinta el aviso de «genérico» en esos items (el atributo
+  9.079 items y 74.849 obs (58 %) salen del cajón genérico; `price_statistics` nacional E con n≥3 pasa
+  de 1.441 a **4.579**. El visor ya no pinta el aviso de «genérico» en esos items (el atributo
   `subtipo` cuenta como discriminante). Limitación conocida: `jardineria-plantacion-ud` (2.755 obs,
   especies por nombre latino) sigue sin partir; siguiente paso, clasificar por especie/tipo.
 - **Lote de datos (`scripts/bulk_bc3_scrape.py`)**: lee fichas de detalle de expedientes que en el
@@ -108,6 +110,34 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   corto si se acumulan BC3 descubiertos; el loop hace rondas de 30 fichas. `observaciones.csv` pesa
   77 MB (<100 MB, tope de GitHub): se quitó `contract_title` (está en `expedientes.csv` por `contract_id`)
   para no rebasarlo.
+
+### Presupuesto, descripciones y alternativas (2026-12-14, noche 2)
+
+- **Constructor de presupuesto (`#/presupuesto`)**: en cada ficha hay «Cantidad en el presupuesto» +
+  «Añadir al presupuesto»; la cesta vive en `localStorage` (`im-cesta`, `{code, qty}`, se resuelve
+  por código y no por índice), la pestaña lleva contador y la vista calcula importe por línea
+  (cantidad × mediana E nacional del concepto), total, banda P25–P75 y aviso de conceptos sin
+  precio; cantidad editable (al cambiar recalcula), quitar línea, vaciar, y **CSV del presupuesto**
+  (`concepto, codigo, unidad, cantidad, mediana_eur_ud, p25, p75, n_obs, expedientes,
+  importe_mediana, importe_p25, importe_p75`). Limitación: usa la mediana E de todos los años y
+  provincias (no aplica los filtros de la ficha); no hay descomposición materiales + mano de obra +
+  maquinaria ni rendimientos por partida (el BC3 los trae en `~D`/`item_decompositions`, pero no se
+  exportan aún al visor).
+- **Descripciones legibles por concepto**: `export_visor.py` saca para cada concepto la descripción
+  más frecuente de sus `raw_items` (recortada a 170 chars) y el nº de descripciones distintas
+  (`items` añade `desc` y `ndesc`). El visor la pinta en la ficha («Descripción más habitual en los
+  BC3 · N descripciones distintas») y como línea secundaria en los resultados de búsqueda; **la
+  búsqueda indexa también la descripción** (peso 28).
+- **Alternativas en la ficha**: tabla con hasta 8 conceptos de la misma familia y unidad ordenados
+  por nº de observaciones E (nombre, n, expedientes, mediana, P25–P75), para elegir entre opciones
+  parecidas al montar un presupuesto.
+- **Codificación BC3**: `parsers/bc3.py::_decode` leía mal el campo de juego de caracteres de la
+  cabecera `~V` (capturaba el campo 6 en lugar de buscar el token) y, ante bytes inválidos en
+  cp1252, caía a cp850: 53 documentos quedaron con «ó»→«¾», «á»→«ß», «ñ»→«±». Corregido (busca el
+  token en cualquier campo de `~V`; ANSI = cp1252 con `errors='replace'`) y reparadas **12.379
+  descripciones** en la BD (invierte cp850→cp1252 solo si el resultado pasa un filtro de texto
+  español); después `renormalize_all.py` (items 35.965, `price_statistics` 133.405, nacional E n≥3
+  4.579). Quedan 1.127 descripciones con caracteres raros legítimos (p. ej. «¾ pulgada»).
 
 ## 2. Decisiones tomadas (no revisitar sin motivo)
 

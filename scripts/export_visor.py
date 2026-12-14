@@ -153,6 +153,25 @@ def main() -> int:
             ])
     evidencias = [e for iid in top_ids for e in por_item.get(iid, [])]
 
+    # ---- descripción más habitual por concepto (texto del BC3) -----------
+    desc_rows = cur.execute("""
+        SELECT o.item_id, r.description, count(*) AS n
+        FROM price_observations o
+        JOIN raw_items r ON r.id = o.raw_item_id
+        WHERE r.description IS NOT NULL AND trim(r.description) != ''
+        GROUP BY o.item_id, r.description
+    """).fetchall()
+    top_desc: dict = {}
+    n_desc: dict = {}
+    for iid, d, n in desc_rows:
+        n_desc[iid] = n_desc.get(iid, 0) + 1
+        t = top_desc.get(iid)
+        if t is None or n > t[1]:
+            top_desc[iid] = (d, n)
+    def _desc(iid):
+        d = top_desc.get(iid, ("", 0))[0]
+        return " ".join((d or "").split())[:170]
+
     # ---- resumen / calidad / metodología ---------------------------------
     resumen = dict(zip(
         ["contratos", "adjudicados", "docs_total", "docs_ok", "raw_items",
@@ -206,7 +225,8 @@ def main() -> int:
         "provincias": provincias,
         "anios": anios,
         "cats": cats,
-        "items": [[r[1] or "", r[2] or "", fam_idx.get(r[3], 0), unit_idx.get(r[4] or "", 0), 1 if r[0] in especificos else 0] for r in items],
+        "items": [[r[1] or "", r[2] or "", fam_idx.get(r[3], 0), unit_idx.get(r[4] or "", 0),
+                   1 if r[0] in especificos else 0, _desc(r[0]), n_desc.get(r[0], 0)] for r in items],
         "obs": obs,
         "contratos": contratos,
         "documentos": documentos,
