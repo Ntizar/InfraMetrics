@@ -1,123 +1,115 @@
 # DATA_DICTIONARY.md
 
-Base SQLite: `~/data/inframetrics/inframetrics.db`. Esquema: `database/schemas/001_init.sql`.
-Convención: importes en EUR sin IVA salvo campo con sufijo `_with_vat`; fechas ISO-8601 UTC o
-`YYYY-MM-DD` para fechas económicas.
+Base SQLite: `~/data/inframetrics/inframetrics.db`. Esquema: `database/schemas/001_init.sql`
+(esta es la lista real de columnas en 2026-12-14; si discrepa, manda el esquema).
+Convención: importes en EUR sin IVA salvo sufijo `_with_vat`; fechas ISO-8601 UTC o `YYYY-MM-DD`
+para fechas económicas.
 
-## Tablas
+## Tablas (columnas reales)
 
-### `meta`
-`key` PK, `value`. Contiene `schema_version`.
+### `meta` — `key` PK, `value` (`schema_version`, …)
 
 ### `sources`
-`id` PK (slug: `placsp`, `placsp_detalle`), `name`, `url`, `access_type`, `territorial_scope`,
-`temporal_scope`, `license`, `update_frequency`, `status`, `last_checked_at`, `last_ok_at`,
-`n_contracts`, `n_documents`, `limitations`, `recent_errors`, `priority`.
+`id` PK (slug), `name`, `url`, `access_type`, `territory_coverage`, `temporal_coverage`, `license`,
+`update_frequency`, `status`, `last_query_at`, `last_ok_at`, `n_contracts`, `n_documents`,
+`limitations`, `recent_errors`, `priority`, `created_at`.
 
 ### `source_runs`
-`id`, `source_id`, `started_at`, `finished_at`, `status`, `notes`.
+`id`, `source_id`, `started_at`, `finished_at`, `status`, `entries_seen`, `contracts_new`,
+`contracts_updated`, `documents_found`, `bytes_downloaded`, `notes`.
 
-### `ingestion_errors`
-`id`, `source_id`, `url`, `error`, `created_at`.
+### `ingestion_errors` — `id`, `source_id`, `at`, `url`, `error`
 
 ### `contracting_authorities`
-`id` (p. ej. `b:nif_P0306500J`), `name`, `nif`, `level`, `ccaa_code`, `province_code`, `url`,
-`n_contracts`.
+`id`, `name`, `nif`, `level`, `city`, `province_code`, `ccaa_code`, `website`, `created_at`, `updated_at`.
 
 ### `companies`
-`id`, `name`, `nif`, `n_contracts`, `total_awarded`, `first_award_at`, `last_award_at`.
-Fichas públicas; no se deduce margen ni coste interno.
+`id`, `nif`, `name`, `normalized_name`, `is_ute`, `created_at`, `updated_at`.
+`company_aliases` — `company_id`, `alias`, `source`.
 
 ### `contracts`
-`id` (`placsp:<buyer_nif>:<folder_id>`), `source_id`, `folder_id`, `title`, `description`,
-`status`, `contract_type`, `procedure_type`, `cpv_main`, `is_construction` (0/1), `buyer_id`,
-`buyer_name`, `budget_amount` (presupuesto base de licitación sin IVA), `estimated_value`,
-`award_amount`, `award_coefficient` (award/budget cuando aplica), `published_at`, `award_date`,
-`province_code`, `ccaa_code`, `nuts_code`, `url`, `raw_json`, `created_at`, `updated_at`.
+`id` (`placsp:<buyer_nif>:<folder_id>`), `source_id`, `folder_id`, `ted_id`, `title`, `summary`,
+`status`, `contract_type`, `procedure_type`, `cpv_codes`, `cpv_main`, `buyer_id`, `buyer_name`,
+`buyer_nif`, `budget_amount` (presupuesto base de licitación sin IVA), `budget_total`, `estimated_amount`
+(valor estimado), `award_amount` (adjudicación sin IVA), `award_date`, `award_coefficient`
+(award/budget si procede), `n_lots`, `bid_deadline`, `published_at`, `updated_at`, `first_seen_at`,
+`url`, `execution_place`, `nuts_code`, `province_code`, `ccaa_code`, `is_construction` (0/1),
+`quality_score`, `raw_json`.
 
-### `lots`
-`id`, `contract_id`, `lot_number`, `title`, `budget_amount`, `award_amount`.
+### `lots` — `id`, `contract_id`, `lot_number`, `title`, `budget_amount`, `award_amount`, `cpv_codes`, `status`
 
 ### `awards`
-`id`, `contract_id`, `lot_id`, `lot_number`, `winner_name`, `winner_nif`, `company_id`,
-`amount` (sin IVA), `amount_with_vat`, `award_date`, `tenders_received`, `is_abnormal`.
+`id`, `contract_id`, `lot_number`, `result_code`, `description`, `award_date`, `amount` (sin IVA),
+`amount_with_vat`, `tenders_received`, `lower_amount`, `higher_amount`, `winner_id`, `winner_name`,
+`winner_nif`. (UTE: no se atribuye el 100 % a una empresa individual.)
+
+### `bids` — `id`, `contract_id`, `lot_number`, `bidder_name`, `bidder_nif`, `amount`, `rank`, `source`
 
 ### `documents`
-`id`, `contract_id`, `doc_type`, `title`, `url`, `format` (bc3/zip/rar/pdf/html/pres/…),
-`status` (`descubierto` / `ok` / `error` / `descartado`), `path`, `sha256`, `size_bytes`,
-`http_status`, `content_type`, `publication_date`, `fetched_at`, `extracted_at`, `error`,
-`source_key` (`placsp_atom` / `placsp_detalle`), `n_pages`. Índice único `(contract_id, url)`.
+`id`, `contract_id`, `doc_type`, `title`, `url`, `format` (`bc3`/`zip`/`rar`/`pdf`/`xlsx`/`csv`/
+`docx`/`html`/`xml`/`pres`/`pzh`/`otro`), `publication_date`, `fetched_at`, `http_status`,
+`content_type`, `size_bytes`, `sha256`, `path`, `status` (`descubierto`/`ok`/`error`/`descartado`),
+`error`, `n_pages`, `extracted_at`, `source_key` (`placsp_atom`/`placsp_detalle`).
+Índice único `(contract_id, url)`.
 
-`doc_type` principales: `presupuesto_bc3`, `presupuesto_proyecto`, `presupuesto`, `mediciones`,
-`cuadro_precios`, `proyecto`, `pliego`, `pliego_clausulas_administrativas`,
-`pliego_prescripciones_tecnicas`, `anuncio`, `adjudicacion`, `contrato`, `acta`, `informe`,
-`estudio`, `documento_aprobacion`, `solicitud_inicio`, `general`.
+`doc_type` principales: `presupuesto_bc3`, `presupuesto`, `mediciones`, `cuadro_precios`, `proyecto`,
+`pliego`, `pliego_clausulas_administrativas`, `pliego_prescripciones_tecnicas`, `anuncio`,
+`adjudicacion`, `formalizacion`, `acta`, `informe`, `estudio`, `documento_aprobacion`, `general`.
 
-### `document_versions`
-`id`, `document_id`, `sha256`, `size_bytes`, `fetched_at`, `http_status`. Detecta cambios de
-contenido aunque la URL no cambie.
+### `document_versions` — `id`, `document_id`, `sha256`, `size_bytes`, `content_type`, `path`, `fetched_at`
+### `document_pages` — `id`, `document_id`, `page_no`, `text`, `chars`
 
 ### `extraction_runs`
-`id`, `document_id`, `started_at`, `finished_at`, `status`, `parser`, `parser_version`, `rows`,
-`error`.
+`id`, `document_id`, `started_at`, `finished_at`, `status`, `parser` (`bc3`/`tabular`), `parser_version`,
+`rows`, `error`.
 
 ### `raw_items`
-`id`, `document_id`, `contract_id`, `position`, `code`, `description`, `unit`, `price`, `quantity`,
-`amount`, `chapter_code`, `chapter_title`, `economic_date`, `extractor`, `extractor_version`,
-`confidence`, `evidence`, `dedupe_hash`, `extracted_at`.
+`id`, `contract_id`, `document_id`, `page_no`, `line_no`, `chapter_code`, `chapter_title`, `code`,
+`description`, `unit`, `quantity`, `unit_price`, `total`, `economic_date`, `price_type`, `extractor`
+(`bc3`/`tabular`), `extractor_version`, `extracted_at`, `confidence`, `evidence`, `dedupe_hash`.
 Índice único `(document_id, dedupe_hash)`.
 
-### `normalized_items`
-`id`, `raw_item_id`, `item_id`, `run_id`, `method`, `attributes_json`, `confidence`, `created_at`.
+### `item_decompositions` — `id`, `document_id`, `parent_code`, `child_code`, `factor`, `rendimiento`
+### `budget_chapters` — `id`, `document_id`, `contract_id`, `code`, `title`, `amount`, `parent_code`, `level`
+### `measurements` — `id`, `document_id`, `contract_id`, `parent_code`, `child_code`, `position`, `total`, `line_type`, `comment`, `units`, `length`, `width`, `height`
 
 ### `items`
-`id` (`IM-` + 10 hex), `name` (nombre corto + unidad), `code` (código canónico), `description`,
-`family`, `subfamily`, `sector`, `unit`, `attributes_schema` (JSON), `version`, `confidence`,
-`created_at`, `n_obs`, `n_contracts`.
+`id` (`IM-` + 10 hex), `code` (código canónico), `name`, `description`, `family`, `subfamily`,
+`sector`, `unit`, `attributes_schema` (JSON), `synonyms`, `exclusions`, `version`, `created_at`,
+`confidence`.
+Vistas FTS5: `items_fts` (name, code, description, …) sincronizada en `normalization.sync_fts`.
 
-### `item_attributes`
-`item_id`, `key`, `value` (atributo indexado).
-
-### `item_aliases`
-`item_id`, `alias`, `source_code`, `document_id`.
+### `normalized_items` — `id`, `raw_item_id`, `item_id`, `unit`, `method`, `confidence`, `attributes_json`, `created_at`
+### `normalization_runs` — `id`, `started_at`, `finished_at`, `status`, `raw_items`, `normalized`, `failed`, `notes`
+### `item_attributes` — `raw_item_id`, `key`, `value`
+### `item_aliases` — `alias_normalized`, `item_id`, `source`, `created_at`
 
 ### `price_observations`
-`id`, `item_id`, `raw_item_id`, `contract_id`, `document_id`, `evidence_id`, `price`, `currency`,
-`unit`, `quantity`, `amount`, `price_type`, `evidence_category` (A–E), `method`, `confidence`,
-`economic_date`, `published_at`, `award_date`, `validation_status`, `created_at`.
-Índice único `(raw_item_id, evidence_category, price_type, method)` para idempotencia.
+`id`, `raw_item_id`, `item_id`, `contract_id`, `document_id`, `price_type`, `evidence_category`
+(A–E), `price`, `quantity`, `unit`, `currency`, `economic_date`, `published_at`, `extracted_at`,
+`method`, `confidence`, `validation_status`, `province_code`, `ccaa_code`.
+Índice único `(raw_item_id, evidence_category, price_type, method)`.
 
 ### `price_evidence`
-`id`, `observation_id`, `document_id`, `page`, `record_ref`, `snippet`, `extractor`,
-`extractor_version`, `extracted_at`, `confidence`. Es la cadena de evidencia: fragmento exacto con
-su registro (`~C|...`), página o posición.
+`id`, `observation_id`, `document_id`, `page_no`, `fragment` (fragmento exacto: registro `~C|…` o
+`TABLA fila N: código|ud|desc|precio`).
 
 ### `price_statistics`
-`id`, `item_id`, `scope` (`nacional`/`ccaa`/`provincia`), `territory_code`, `evidence_category`,
-`price_type`, `period_year`, `n_obs`, `n_contracts`, `n_buyers`, `n_companies`, `min_price`,
-`p10`, `p25`, `median`, `p75`, `p90`, `max_price`, `mean`, `stddev`, `iqr`, `weighted_mean`,
-`computed_at`. Índice único por la clave de agrupación.
+Clave: `item_id`, `scope` (`nacional`/`ccaa`/`provincia`), `territory_code`, `evidence_category`,
+`price_type`. Columnas: `n_obs`, `n_contracts`, `n_authorities`, `n_companies`, `min`, `p10`, `p25`,
+`median`, `p75`, `p90`, `max`, `mean`, `std`, `iqr`, `weighted_mean`, `updated_at`.
 
-### `geographic_entities` / `geographic_assignments`
-`code`, `level`, `name`, `parent_code`; `contract_id`, `level`, `code`, `inferred` (0/1),
-`source`.
+### `geographic_entities` — `code`, `name`, `level`, `parent_code`, `nuts_code`
+### `geographic_assignments` — `contract_id`, `code`, `level`, `source`, `confidence`
+### `price_indices` — `id`, `name`, `source_id`, `period`, `value`, `unit`, `published_at`
 
-### `quality_checks`
-`id`, `check_name`, `scope`, `n`, `passed`, `failed`, `details`, `run_at`.
-
-### `budget_analyses`
-`id`, `filename`, `sha256`, `summary_json`, `created_at` (solo si se persiste; la API usa
-`persist=False`).
-
-### `job_queue`
-`id`, `job_type`, `payload_json`, `status`, `priority`, `attempts`, `scheduled_at`, `started_at`,
-`finished_at`, `error`.
-
-### `audit_events`
-`id`, `entity`, `entity_id`, `action`, `detail`, `created_at`.
-
-### Vistas FTS5
-`items_fts` (name, code, description) sincronizada por `normalization.sync_fts()`.
+### `quality_checks` — `id`, `run_at`, `check_name`, `target`, `passed`, `severity`, `details`
+### `budget_analyses` — `id`, `created_at`, `filename`, `sha256`, `total_items`, `matched_items`, `summary_json`, `items_json`
+### `job_queue` — `id`, `kind`, `payload`, `priority`, `status`, `attempts`, `max_attempts`, `created_at`, `started_at`, `finished_at`, `error`
+### `audit_events` — `id`, `at`, `actor`, `action`, `target`, `details`
+### `dataset_versions` — `id`, `version`, `created_at`, `sha256`, `counts_json`, `notes`
+### `projects` / `project_versions` — reservadas (proyecto ↔ contrato ↔ versiones)
+### `contract_modifications` / `settlements` — `id`, `contract_id`, `document_id`, `amount`, `description`, `date`
 
 ## Códigos
 
@@ -126,7 +118,6 @@ su registro (`~C|...`), página o posición.
   `taxonomy/families.json`).
 - **Evidencia**: `A` certificado; `B` contractual/ofertado; `C` reconstruido acreditado; `D` estimado;
   `E` proyecto.
-- **`price_type`**: ver `METHODOLOGY.md` §1.
-- **Presupuesto licitación vs adjudicación**: `budget_amount` = presupuesto base de licitación sin
-  IVA; `award_amount` = importe de adjudicación sin IVA; `estimated_value` = valor estimado.
-- **Confianza**: 0–1. En normalización mide el encaje nombre+unidad con familia/atributos.
+- **`price_type`**: ver `METHODOLOGY.md` §1. Hoy: `project_unit_price` (E) y
+  `contract_unit_price_estimated` (D).
+- **Confianza**: 0–1; en normalización mide el encaje nombre+unidad con familia/atributos.

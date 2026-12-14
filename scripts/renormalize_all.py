@@ -22,7 +22,7 @@ def main() -> int:
     init_db()
     out = {}
     with session() as con:
-        for t in ("price_statistics", "price_observations", "item_attributes",
+        for t in ("price_evidence", "price_statistics", "price_observations", "item_attributes",
                   "item_aliases", "normalized_items", "items"):
             con.execute(f"DELETE FROM {t}")
         con.commit()

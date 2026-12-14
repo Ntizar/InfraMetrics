@@ -75,6 +75,17 @@ def normalize_pendientes(con, limit: int = 20000) -> dict:
                  r["published_at"], r["extracted_at"], METHOD, res["confidence"], "valido",
                  r["province_code"], r["ccaa_code"]),
             )
+            if r["unit_price"] is not None:
+                obs = con.execute(
+                    "SELECT id FROM price_observations WHERE raw_item_id=? AND price_type='project_unit_price'",
+                    (r["id"],),
+                ).fetchone()
+                if obs:
+                    con.execute("DELETE FROM price_evidence WHERE observation_id=?", (obs["id"],))
+                    con.execute(
+                        "INSERT INTO price_evidence(observation_id, document_id, page_no, fragment) VALUES(?,?,?,?)",
+                        (obs["id"], r["document_id"], r["page_no"], (r["evidence"] or "")[:2000]),
+                    )
             normalized += 1
         except Exception as e:  # noqa: BLE001
             failed += 1
