@@ -1,8 +1,8 @@
 # PROGRESS.md — InfraMetrics
 
 > Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
-> Última actualización: **2026-12-14** (noche: +20 % de observaciones, subtipos por objeto,
-tabla de observaciones y enlace al original en cada dato).
+> Última actualización: **2026-12-14** (noche, 2.º lote: 128.635 observaciones / 149 expedientes,
++subtipo por objeto, tabla de observaciones y enlace al original en cada dato).
 
 ## 1. Qué existe y funciona HOY
 
@@ -13,14 +13,14 @@ tabla de observaciones y enlace al original en cada dato).
 |---|---|
 | Expedientes ingeridos (solo obra) | 8.737 (de 60.554 del ZIP 202611 + ATOM vigente) |
 | Expedientes con adjudicación | 4.026 |
-| Documentos referenciados | 84.827 (subiendo; la mayoría enlaces del ATOM descartados, ver §4) |
-| Documentos descargados y verificados (`status=ok`) | 163 al cierre de esta nota (subiendo por lotes) |
-| Fichas de detalle leídas | 69 · 2.564 documentos de ficha (lotes con `scripts/bulk_bc3_scrape.py --workers 3`) |
-| Partidas extraídas (`raw_items`) | 75.928 |
-| Observaciones de precio | 92.423 (E=75.928 de proyecto; D=16.495 reconstruidas por baja global) |
-| Conceptos normalizados (`items`) | 31.904 (7.392 con `subtipo`; 50.772 obs en cajones más finos. Los `varios`, uno por descripción) |
-| Expedientes con observaciones | 101 con E · 50 con D |
-| Filas de estadística | 110.232 · filas de evidencia 75.928 · `price_statistics` nacional E con n≥3: 3.670 |
+| Documentos referenciados | 87.395 (subiendo; la mayoría enlaces del ATOM descartados, ver §4) |
+| Documentos descargados y verificados (`status=ok`) | 252 al cierre de esta nota (subiendo por lotes) |
+| Fichas de detalle leídas | 159 · 5.132 documentos de ficha (lotes con `scripts/bulk_bc3_scrape.py --workers 3`) |
+| Partidas extraídas (`raw_items`) | 94.034 |
+| Observaciones de precio | 128.635 (E=94.034 de proyecto; D=34.601 reconstruidas por baja global) |
+| Conceptos normalizados (`items`) | 36.748 (9.167 con `subtipo`; 73.830 obs en cajones más finos. Los `varios`, uno por descripción) |
+| Expedientes con observaciones | 149 con E · 98 con D |
+| Filas de estadística | 135.448 · filas de evidencia 94.034 · `price_statistics` nacional E con n≥3: 4.555 |
 
 Comprobación rápida:
 ```bash
@@ -65,21 +65,21 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
 ### Visor estático (2026-12-14, tarde)
 
 - **`public/index.html` + `visor.css` + `visor.js` + `visor.json`**: visor sin dependencias que
-  calcula en el navegador sobre las 92.423 observaciones. Secciones: Resumen · Buscar (texto con
+  calcula en el navegador sobre las 128.635 observaciones. Secciones: Resumen · Buscar (texto con
   puntuación por prefijo/contiene y filtros de familia, unidad, n mínimo, evidencia y
   específico/genérico, con orden por cualquier métrica) · Ficha (boxplot, histograma, mediana por
   año y por provincia, **tabla de observaciones con su precio, ordenable y paginada (100+200)**,
   evidencia, CSV filtrado) · Comparar (hasta 5 conceptos, métricas
   lado a lado, boxplots con la misma escala) · **Agrupar** (constructor: dimensión = familia /
   provincia / año / unidad / concepto / evidencia × métrica = n, mediana, media, P25, P75, P90, mín,
-  máx, IQR; filtros; barras + tabla + CSV) · Explorar · Expedientes (101, ordenables, con enlace a la
+  máx, IQR; filtros; barras + tabla + CSV) · Explorar · Expedientes (149, ordenables, con enlace a la
   ficha PLACSP) · Metodología.
 - **Trazabilidad en la UI (2026-12-14 noche)**: cada observación lleva `docIdx` (documento original);
   la ficha pinta enlaces «documento original ↗» y «ficha del expediente ↗» en la tabla de
   observaciones y en las evidencias; el CSV filtrado añade `url_expediente`, `documento`,
   `url_documento`; `observaciones.csv` añade `contract_url`, `document_url`, `document_title`.
   Verificado con curl: las URLs GetDocumentByIdServlet y docAccCmpnt devuelven 200.
-- `scripts/export_visor.py` genera `public/visor.json` (≈6,4 MB): catálogos indizados + una fila por
+- `scripts/export_visor.py` genera `public/visor.json` (≈8,2 MB): catálogos indizados + una fila por
   observación `[itemIdx, precio, provIdx, añoIdx, catIdx, contratoIdx, docIdx]`, catálogo
   `documentos` (título, url, formato), 300 evidencias con contrato/documento/página, contratos con url.
 - `scripts/export_publico.py` ahora solo regenera `visor.json` + `public/README.md` (no toca la web).
@@ -97,13 +97,17 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   sustantivo con contenido de la descripción (saltando verbos y palabras vacías) y lo mete en el
   código y en el nombre: `carpinterias-puerta-ud` (409 obs), `valvulas-valvula-ud` (730),
   `instalaciones_electricas-alumbrado-luminaria-ud` (924), `drenaje-sumidero-rejilla-ud` (452). Efecto:
-  7.392 items y 50.772 obs (55 %) salen del cajón genérico; `price_statistics` nacional E con n≥3 pasa
-  de 1.441 a **3.670**. El visor ya no pinta el aviso de «genérico» en esos items (el atributo
+  9.167 items y 73.830 obs (57 %) salen del cajón genérico; `price_statistics` nacional E con n≥3 pasa
+  de 1.441 a **4.555**. El visor ya no pinta el aviso de «genérico» en esos items (el atributo
   `subtipo` cuenta como discriminante). Limitación conocida: `jardineria-plantacion-ud` (2.755 obs,
   especies por nombre latino) sigue sin partir; siguiente paso, clasificar por especie/tipo.
 - **Lote de datos (`scripts/bulk_bc3_scrape.py`)**: lee fichas de detalle de expedientes que en el
   ATOM anuncian BC3 (1.699 candidatos), con hilos (`--workers 3`), descarga/extrae en lotes y deriva
-  al final (`--derivar`). Tasa observada: 5 de 6 fichas con BC3; 20 fichas → 8 BC3 nuevos extraídos.
+  al final (`--derivar`). Tasa observada: ~5 de 6 fichas con BC3; en dos pasadas (30 y 30 fichas) se añadieron 48 expedientes con
+  observaciones (101 → 149) y 18.106 partidas nuevas. Ojo: `--descargas`/`--extraer` por ronda se queda
+  corto si se acumulan BC3 descubiertos; el loop hace rondas de 30 fichas. `observaciones.csv` pesa
+  77 MB (<100 MB, tope de GitHub): se quitó `contract_title` (está en `expedientes.csv` por `contract_id`)
+  para no rebasarlo.
 
 ## 2. Decisiones tomadas (no revisitar sin motivo)
 

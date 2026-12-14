@@ -1,6 +1,6 @@
 # public/ — visor estático de InfraMetrics
 
-Generado el 2026-12-14 21:28:36 UTC por `scripts/export_publico.py` (llama a `scripts/export_visor.py`).
+Generado el 2026-12-14 21:40:23 UTC por `scripts/export_publico.py` (llama a `scripts/export_visor.py`).
 
 - `index.html`: shell del visor (sin datos incrustados; carga `visor.css`, `visor.js` y `visor.json`).
 - `visor.css` / `visor.js`: estilos y lógica del visor (búsqueda, ficha, comparador, constructor de

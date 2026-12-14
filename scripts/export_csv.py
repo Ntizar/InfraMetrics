@@ -55,7 +55,6 @@ TABLAS = [
 
 # Columnas descriptivas extra que se añaden a observaciones.csv y evidencias.csv
 DESC_CONTRATO = {
-    "contract_title": "Título del expediente.",
     "contract_status": "Estado del expediente (ADJ, REV, DESC, etc.).",
     "award_date": "Fecha de adjudicación.",
     "budget_amount": "Presupuesto de licitación (€).",
@@ -128,7 +127,7 @@ def main() -> int:
                 " o.price_type, o.evidence_category, o.price, o.quantity, o.unit,"
                 " o.currency, o.economic_date, o.published_at, o.extracted_at, o.method,"
                 " o.confidence, o.validation_status, o.province_code, o.ccaa_code,"
-                " c.title as contract_title, c.status as contract_status, c.award_date,"
+                " c.status as contract_status, c.award_date,"
                 " c.budget_amount, c.award_amount, c.url as contract_url,"
                 " d.url as document_url, d.title as document_title"
                 " from price_observations o left join contracts c on c.id = o.contract_id"
