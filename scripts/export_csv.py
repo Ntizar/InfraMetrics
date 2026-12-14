@@ -29,7 +29,8 @@ from taxonomy.geography import PROVINCIAS  # noqa: E402
 # (tabla, fichero, columnas, nota)
 TABLAS = [
     ("contracts", "expedientes.csv", None,
-     "Expedientes de licitación (PLACSP). `province_code` 01-52, `ccaa_code` 01-19."),
+     "Expedientes de licitación (PLACSP). `province_code` 01-52, `ccaa_code` 01-19. "
+     "El JSON fuente de cada ficha va en `contratos_raw.csv` (una fila por expediente)."),
     ("documents", "documentos.csv", None,
      "Documentos descargados por expediente. `path` es relativa a `blobs/`."),
     ("raw_items", "partidas_crudas.csv", None,
@@ -110,7 +111,18 @@ def main() -> int:
     totales = {}
 
     for tabla, fichero, _cols, _nota in TABLAS:
-        if tabla == "price_observations":
+        if tabla == "contracts":
+            # expedientes.csv sin raw_json (41 MB); el JSON va a contratos_raw.csv
+            query = (
+                "select id, source_id, folder_id, ted_id, title, summary, status,"
+                " contract_type, procedure_type, cpv_codes, cpv_main, buyer_id, buyer_name,"
+                " buyer_nif, budget_amount, budget_total, estimated_amount, award_amount,"
+                " award_date, award_coefficient, n_lots, bid_deadline, published_at,"
+                " updated_at, first_seen_at, url, execution_place, nuts_code,"
+                " province_code, ccaa_code, is_construction, quality_score"
+                " from contracts"
+            )
+        elif tabla == "price_observations":
             query = (
                 "select o.id, o.raw_item_id, o.item_id, o.contract_id, o.document_id,"
                 " o.price_type, o.evidence_category, o.price, o.quantity, o.unit,"
@@ -148,6 +160,13 @@ def main() -> int:
             w.writerow(r + [prov.get(code.zfill(2), "") if code else ""])
     print(f"  observaciones.csv + provincia: {len(filas):,} filas")
 
+    # contratos_raw.csv: el JSON fuente de cada ficha (41 MB, se separa para que
+    # expedientes.csv no supere los 50 MB recomendados por GitHub)
+    n = export_tabla(cur, outdir, "contracts", "contratos_raw.csv",
+                     "select id, raw_json from contracts where raw_json is not null")
+    totales["contratos_raw.csv"] = n
+    print(f"  {'contratos_raw.csv':28s} {n:>7,} filas")
+
     # README del directorio
     (outdir / "README.md").write_text(
         "# Datos exportados — InfraMetrics\n\n"
@@ -158,6 +177,7 @@ def main() -> int:
             f"| `{fichero}` | {totales.get(fichero, 0):,} | {nota} |\n"
             for _t, fichero, _c, nota in TABLAS
         )
+        + f"| `contratos_raw.csv` | {totales.get('contratos_raw.csv', 0):,} | JSON fuente de cada ficha (separado de `expedientes.csv`). |\n"
         + "\nClaves: `contract_id` une expedientes con observaciones, documentos y partidas; "
           "`observation_id` une observaciones con evidencias; `item_id` une conceptos con estadística.\n",
         encoding="utf-8",
