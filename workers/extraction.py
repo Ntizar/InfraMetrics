@@ -12,6 +12,7 @@ from pathlib import Path
 from core.db import session
 from core.util import sha256_text, utcnow
 from parsers import bc3
+from parsers import tabular
 
 EXTRACTOR_VERSION = "1.0.0"
 XML_SAFE = lambda s: (s or "")[:400]  # noqa: E731
@@ -130,6 +131,37 @@ def extract_bc3_bytes(con, document_id: int, contract_id: str, data: bytes,
     }
 
 
+def extract_tabular_bytes(con, document_id: int, contract_id: str, data: bytes,
+                          member_name: str | None = None) -> dict:
+    """Extrae partidas de un CSV/XLSX de presupuesto (heurística determinista)."""
+    items = tabular.parse_bytes(data, member_name)
+    now = utcnow()
+    n = 0
+    for pos, it in enumerate(items, start=1):
+        desc = it.get("description") or ""
+        code = it.get("code") or ""
+        price = it["price"]
+        qty = it.get("quantity")
+        total = it.get("amount")
+        dhash = sha256_text(f"tab|{code}|{it.get('unit')}|{price}|{desc}|{member_name or ''}|{pos}")[:24]
+        evidence = (f"TABLA{':' + member_name if member_name else ''} fila {pos}: "
+                    f"{code}|{it.get('unit') or ''}|{desc[:120]}|{price}")
+        con.execute(
+            """INSERT INTO raw_items(contract_id, document_id, page_no, line_no, chapter_code, chapter_title,
+                   code, description, unit, quantity, unit_price, total, economic_date, price_type, extractor, extractor_version,
+                   extracted_at, confidence, evidence, dedupe_hash)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(document_id, dedupe_hash) DO UPDATE SET
+                 quantity=excluded.quantity, total=excluded.total,
+                 description=excluded.description, extracted_at=excluded.extracted_at""",
+            (contract_id, document_id, None, pos, it.get("chapter"), it.get("chapter_title"),
+             code or None, desc, it.get("unit"), qty, price, total, None, "project_unit_price",
+             "tabular", tabular.PARSER_VERSION, now, 0.8, evidence[:500], dhash),
+        )
+        n += 1
+    return {"raw_items": n, "partidas_hoja": len(items)}
+
+
 def extract_document(con, doc_id: int, forzar: bool = False) -> dict:
     """Extrae un documento ya descargado. Idempotente por (document_id, sha256)."""
     d = con.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
@@ -138,13 +170,17 @@ def extract_document(con, doc_id: int, forzar: bool = False) -> dict:
     if d["status"] != "ok" or not d["path"]:
         return {"id": doc_id, "status": "no_descargado"}
     fmt = d["format"] or ""
-    if fmt not in ("bc3", "zip", "rar"):
+    if fmt in ("xlsx", "csv"):
+        parser_name = "tabular"
+    elif fmt in ("bc3", "zip", "rar"):
+        parser_name = "bc3"
+    else:
         con.execute("UPDATE documents SET extracted_at=? WHERE id=?", (utcnow(), doc_id))
         return {"id": doc_id, "status": "sin_extractor", "format": fmt}
 
     if not forzar:
         prev = con.execute(
-            "SELECT id FROM extraction_runs WHERE document_id=? AND status='ok' AND parser='bc3' LIMIT 1",
+            "SELECT id FROM extraction_runs WHERE document_id=? AND status='ok' AND parser IN ('bc3','tabular') LIMIT 1",
             (doc_id,),
         ).fetchone()
         if prev:
@@ -153,11 +189,40 @@ def extract_document(con, doc_id: int, forzar: bool = False) -> dict:
     started = utcnow()
     cur = con.execute(
         "INSERT INTO extraction_runs(document_id, started_at, status, parser, parser_version) VALUES(?,?,?,?,?)",
-        (doc_id, started, "en_curso", "bc3", EXTRACTOR_VERSION),
+        (doc_id, started, "en_curso", parser_name, EXTRACTOR_VERSION),
     )
     run_id = cur.lastrowid
     try:
+        if fmt in ("xlsx", "csv"):
+            r = extract_tabular_bytes(con, doc_id, d["contract_id"], Path(d["path"]).read_bytes(), Path(d["path"]).name)
+            con.execute("UPDATE extraction_runs SET finished_at=?, status=?, rows=? WHERE id=?",
+                        (utcnow(), "ok", r["raw_items"], run_id))
+            con.execute("UPDATE documents SET extracted_at=? WHERE id=?", (utcnow(), doc_id))
+            return {"id": doc_id, "status": "ok", "members": [Path(d["path"]).name], "cuadra": None,
+                    "raw_items": r["raw_items"], "mediciones": 0, "partidas_hoja": r["partidas_hoja"], "capitulos": 0}
         members = _bc3_en_archivo(d["path"], fmt)
+        if not members and fmt == "zip":
+            # ZIP sin BC3: puede contener hojas de cálculo del presupuesto
+            tablas = []
+            try:
+                with zipfile.ZipFile(d["path"]) as z:
+                    for info in z.infolist():
+                        nm = info.filename.lower()
+                        if (nm.endswith(".xlsx") or nm.endswith(".csv")) and info.file_size < 20 * 1024 * 1024:
+                            tablas.append((info.filename, z.read(info)))
+            except zipfile.BadZipFile:
+                tablas = []
+            if tablas:
+                tot = {"raw_items": 0, "partidas_hoja": 0}
+                for name, data in tablas:
+                    rr = extract_tabular_bytes(con, doc_id, d["contract_id"], data, member_name=name)
+                    tot["raw_items"] += rr["raw_items"]
+                    tot["partidas_hoja"] += rr["partidas_hoja"]
+                con.execute("UPDATE extraction_runs SET finished_at=?, status=?, rows=?, parser='tabular' WHERE id=?",
+                            (utcnow(), "ok" if tot["raw_items"] else "sin_bc3", tot["raw_items"], run_id))
+                con.execute("UPDATE documents SET extracted_at=? WHERE id=?", (utcnow(), doc_id))
+                return {"id": doc_id, "status": "ok" if tot["raw_items"] else "sin_bc3",
+                        "members": [t[0] for t in tablas], "cuadra": None, **tot, "mediciones": 0, "capitulos": 0}
         if not members:
             con.execute("UPDATE extraction_runs SET finished_at=?, status=?, error=? WHERE id=?",
                         (utcnow(), "sin_bc3", "no se encontro .bc3 dentro del documento", run_id))
@@ -214,7 +279,7 @@ def extract_pendientes(con, limit: int = 50) -> dict:
     rows = con.execute(
         """SELECT d.id FROM documents d
            LEFT JOIN extraction_runs r ON r.document_id=d.id AND r.status='ok'
-           WHERE d.status='ok' AND d.format IN ('bc3','zip','rar') AND r.id IS NULL
+           WHERE d.status='ok' AND d.format IN ('bc3','zip','rar','xlsx','csv') AND r.id IS NULL
            ORDER BY CASE d.doc_type WHEN 'presupuesto_bc3' THEN 1 ELSE 5 END, d.id LIMIT ?""",
         (limit,),
     ).fetchall()

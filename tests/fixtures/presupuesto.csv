@@ -1,0 +1,7 @@
+Código;Descripción;Unidad;Cantidad;Precio;Importe
+CAP.01;MOVIMIENTO DE TIERRAS;;;;
+01.01;Excavación en zanja en tierra;m3;120,50;12,50;1.506,25
+01.02;Relleno de zanja con granular;m3;80;18,40;1.472,00
+CAP.02;FIRMES;;;;
+02.01;Zahorra artificial ZA-25;m3;45;24,60;1.107,00
+;TOTAL EJECUCIÓN MATERIAL;;;;4.085,25

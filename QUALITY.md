@@ -30,7 +30,7 @@ en SQL (`quality_checks`) y sistema de cuarentena (`validation_status`).
 | Partidas extraídas `raw_items` | 66.518 (extracción se hace por lotes; la normalización procesa 20.000/ejecución)
 | Filas de estadística (`price_statistics`) | 65.556 |
 | Documentos verificados `ok` | 128 · fichas de detalle leídas 23 |
-| Pruebas unitarias | 11 OK (`python -m unittest discover -s tests`) |
+| Pruebas unitarias | 14 OK (`python -m unittest discover -s tests`) |
 
 Distribución por familia (observaciones, todas E+D):
 

@@ -1,7 +1,9 @@
 """Descarga de documentos: hashing, almacén deduplicado, sin ejecutar nada."""
 from __future__ import annotations
 
+import io
 import mimetypes
+import zipfile
 from pathlib import Path
 
 from core import http
@@ -22,6 +24,8 @@ EXT_BY_CT = {
     "application/xml": "xml",
     "text/xml": "xml",
     "text/html": "html",
+    "text/csv": "csv",
+    "application/csv": "csv",
 }
 
 
@@ -40,6 +44,18 @@ def _magic_kind(data: bytes) -> str | None:
     if data[:5] == b"%PDF-":
         return "pdf"
     if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
+        # XLSX/DOCX son ZIP: distinguir por su estructura interna
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                names = z.namelist()[:400]
+                if any(n.lower().endswith(".bc3") for n in names):
+                    return "zip"
+                if any(n.startswith("xl/") for n in names):
+                    return "xlsx"
+                if any(n.startswith("word/") for n in names):
+                    return "docx"
+        except Exception:  # noqa: BLE001
+            pass
         return "zip"
     if data[:7] == b"Rar!\x1a\x07\x00" or data[:8] == b"Rar!\x1a\x07\x01\x00":
         return "rar"

@@ -17,7 +17,7 @@ Responde, con trazabilidad hasta el documento original, a:
 | Bloque | Estado |
 |---|---|
 | Descubrimiento PLACSP (ATOM + ZIP mensual) | ✅ 8.737 expedientes de obra en BD, 82.263 documentos referenciados |
-| Descarga de BC3 y extracción FIEBDC-3 | ✅ en marcha por lotes (ver `PROGRESS.md` para el último recuento) |
+| Descarga de BC3 y extracción FIEBDC-3 + CSV/XLSX | ✅ en marcha por lotes (ver `PROGRESS.md` para el último recuento) |
 | Normalización determinista v1 | ✅ familias, atributos técnicos, código canónico, ID `IM-…` |
 | Reconstrucción contractual (baja global) | ✅ marcada como **D** (estimación) hasta tener oferta/certificación |
 | Estadística (nacional/CCAA/provincia/año) | ✅ medianas, cuantiles, n obs, n proyectos |

@@ -19,6 +19,7 @@ os.environ["INFRAMETRICS_DATA_DIR"] = str(TMP)
 from core.db import connect, init_db  # noqa: E402
 from core import queries  # noqa: E402
 from parsers import bc3  # noqa: E402
+from parsers import tabular  # noqa: E402
 from taxonomy import normalizer  # noqa: E402
 from workers import extraction, normalization, statistics  # noqa: E402
 
@@ -138,6 +139,42 @@ class TestBC3(unittest.TestCase):
         self.assertEqual(rep["resumen"]["n_partidas"], 1)
         self.assertEqual(rep["partidas"][0]["mediana"], 95.0)
         con.close()
+
+
+class TestTabular(unittest.TestCase):
+    def test_num_es(self):
+        t = tabular.num_es
+        self.assertEqual(t("1.234,56"), 1234.56)
+        self.assertEqual(t("12,5"), 12.5)
+        self.assertEqual(t("1,234.56"), 1234.56)
+        self.assertEqual(t("45"), 45.0)
+        self.assertIsNone(t("no es numero"))
+
+    def test_csv_presupuesto(self):
+        from parsers import tabular as tb
+        data = (Path(__file__).parent / "fixtures" / "presupuesto.csv").read_bytes()
+        items = tb.parse_bytes(data, "presupuesto.csv")
+        self.assertEqual(len(items), 3)
+        self.assertEqual(items[0]["code"], "01.01")
+        self.assertEqual(items[0]["unit"], "m3")
+        self.assertEqual(items[0]["quantity"], 120.5)
+        self.assertEqual(items[0]["price"], 12.5)
+        self.assertEqual(items[0]["chapter"], "MOVIMIENTO DE TIERRAS")
+        self.assertEqual(items[2]["chapter"], "FIRMES")
+
+    def test_extraccion_tabular_a_raw_items(self):
+        from parsers import tabular as tb
+        data = (Path(__file__).parent / "fixtures" / "presupuesto.csv").read_bytes()
+        con = connect()
+        con.execute("INSERT OR IGNORE INTO contracts(id, source_id, title) VALUES('t:tab', 'test', 'Tabla')")
+        cur = con.execute(
+            "INSERT INTO documents(contract_id, doc_type, url, format, status, path, sha256, size_bytes) VALUES('t:tab','presupuesto','file://tab.csv','csv','ok','/tmp/falso.csv','x',1)")
+        did = cur.lastrowid
+        r = extraction.extract_tabular_bytes(con, did, "t:tab", data, "presupuesto.csv")
+        self.assertEqual(r["raw_items"], 3)
+        n = con.execute("SELECT COUNT(*) FROM raw_items WHERE document_id=?", (did,)).fetchone()[0]
+        self.assertEqual(n, 3)
+        con.rollback()
 
 
 class TestAPIyMCP(unittest.TestCase):

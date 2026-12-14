@@ -1,5 +1,23 @@
 # CHANGELOG.md
 
+## 2026-12-14 — Sesión 1 (continuación): formatos tabulares, cron y taxonomía
+
+### Añadido
+- `parsers/tabular.py`: extracción determinista de partidas desde CSV y XLSX (detección de cabecera
+  por alias, números ES/EN, capítulos, totales ignorados) + `workers/extraction.py` la integra
+  (extractor `tabular`, confianza 0,8, evidencia «TABLA fila N»). Los XLSX dentro de ZIP también.
+- `workers/download.py`: distingue XLSX/DOCX/ZIP por estructura interna (antes todo PK era `zip`).
+- `scripts/renormalize_all.py`: reconstruye normalización → D → estadística desde `raw_items`.
+- Familias `seguridad_salud`, `medio_ambiente`, `mano_de_obra`; los «varios» ya no se agrupan en un
+  cajón único (una entrada por descripción, confianza 0,3).
+- Crons Hermes `inframetrics-feed`, `inframetrics-lote`, `inframetrics-backup` (scripts en
+  `~/.hermes/scripts/`; copia diaria comprimida en `~/backups/inframetrics/`).
+- Tests: CSV/XLSX tabular, varios sin agrupar, capítulos estructurales → 14 OK.
+
+### Corregido
+- `purgar_blobs_extraidos` y `--purge` liberan disco tras extraer.
+- Log de lotes: `du -sm` (antes imprimía una línea por subdirectorio).
+
 ## 2026-12-14 — Sesión 1: construcción desde cero
 
 ### Añadido

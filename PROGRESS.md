@@ -45,7 +45,7 @@ sqlite3 ~/data/inframetrics/inframetrics.db "select evidence_category, count(*) 
   calidad, metodología, api.
 - Auditor con BC3 real subido por multipart: `n_partidas=3, n_comparables=2` (Excavación m3:
   mediana 21,29 €; Hormigón HA-30 bombeado: 587,96 € con confianza media; tubería DN300 sin comparable).
-- Suite `python -m unittest discover -s tests` → **11 tests OK**.
+- Suite `python -m unittest discover -s tests` → **14 tests OK**.
 - Cron Hermes instalado (no_agent, deliver local): `inframetrics-backup` 03:50 UTC,
   `inframetrics-feed` 04:15, `inframetrics-lote` 04:30 (scripts en `~/.hermes/scripts/`).
   Copia de seguridad probada: `~/backups/inframetrics/inframetrics-2026-12-14.db.gz` (61 MB).
