@@ -45,6 +45,8 @@ def setUpModule():
     out = extraction.extract_bc3_bytes(con, doc_id, "t:1", FIXTURE.read_bytes())
     assert out["raw_items"] == 3, out
     assert out["cuadra"], out
+    dc = con.execute("SELECT COUNT(*) FROM doc_concepts WHERE document_id=?", (doc_id,)).fetchone()[0]
+    assert dc >= 3, dc  # todos los conceptos del BC3 (precios básicos incluidos) guardados
     n = normalization.normalize_pendientes(con)
     assert n["normalized"] == 3, n
     normalization.sync_fts(con)
@@ -241,6 +243,26 @@ class TestAPIyMCP(unittest.TestCase):
         self.assertGreaterEqual(len(payload["data"]), 1)
         payload = json.loads(lines[3]["result"]["content"][0]["text"])
         self.assertIn("checks", payload)
+
+
+class TestComposicion(unittest.TestCase):
+    def test_finalize_elige_la_forma_modal(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "build_compositions", ROOT / "scripts" / "build_compositions.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        a = ["Hormigón HA-25", "m3", 80.0, 1.0, 1.02, "material"]
+        b = ["Mano de obra peón", "h", 18.0, 1.0, 0.5, "mano_de_obra"]
+        c = ["Compresor", "h", 30.0, 1.0, 0.2, "maquinaria"]
+        rids = {1: (10, [a, b]), 2: (11, [a, b]), 3: (12, [a, c])}
+        item_id, n_sig, n_docs, payload = mod.finalize("it-1", rids)
+        self.assertEqual(item_id, "it-1")
+        self.assertEqual(n_sig, 2)
+        self.assertEqual(n_docs, 3)
+        comps = json.loads(payload)
+        self.assertEqual([x[0] for x in comps], ["Hormigón HA-25", "Mano de obra peón"])
+        self.assertAlmostEqual(comps[0][2] * comps[0][3] * comps[0][4], 81.6)
 
 
 if __name__ == "__main__":

@@ -92,6 +92,40 @@ def export_tabla(cur, outdir: Path, tabla: str, fichero: str, extra_sql: str | N
     return n
 
 
+def _split_grande(path: Path, max_mb: float = 45.0) -> list[Path]:
+    """Parte un CSV que pase de max_mb en ficheros <stem>_p01.csv, _p02.csv… con la misma cabecera.
+
+    GitHub avisa a partir de 50 MB por fichero; partir mantiene el dataset clicable y bajo el límite.
+    """
+    if path.stat().st_size <= int(max_mb * 1024 * 1024):
+        return [path]
+    limite = int(max_mb * 1024 * 1024)
+    out: list[Path] = []
+    with path.open(encoding="utf-8", newline="") as fh:
+        cab = fh.readline()
+        hlen = len(cab.encode("utf-8"))
+        cur = None
+        idx = 0
+        size = 0
+        for line in fh:
+            b = len(line.encode("utf-8"))
+            if cur is None or size + b > limite:
+                if cur:
+                    cur.close()
+                idx += 1
+                p = path.with_name(f"{path.stem}_p{idx:02d}.csv")
+                cur = p.open("w", encoding="utf-8", newline="")
+                cur.write(cab)
+                size = hlen
+                out.append(p)
+            cur.write(line)
+            size += b
+        if cur:
+            cur.close()
+    path.unlink()
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default="datos", help="directorio de salida (default: datos)")
@@ -168,6 +202,14 @@ def main() -> int:
     totales["contratos_raw.csv"] = n
     print(f"  {'contratos_raw.csv':28s} {n:>7,} filas")
 
+    # partir los CSV que pasen de 45 MB (GitHub avisa desde 50 MB)
+    partes: dict = {}
+    for f in sorted(outdir.glob("*.csv")):
+        ps = _split_grande(f)
+        if ps and ps[0] != f:
+            partes[f.stem] = [p.name for p in ps]
+            print(f"  {f.name} → {len(ps)} partes: {', '.join(p.name for p in ps)}")
+
     # README del directorio
     (outdir / "README.md").write_text(
         "# Datos exportados — InfraMetrics\n\n"
@@ -179,6 +221,10 @@ def main() -> int:
             for _t, fichero, _c, nota in TABLAS
         )
         + f"| `contratos_raw.csv` | {totales.get('contratos_raw.csv', 0):,} | JSON fuente de cada ficha (separado de `expedientes.csv`). |\n"
+        + ("\nPartido por tamaño (>45 MB): " + "; ".join(
+            f"`{k}` → " + ", ".join(f"`{n}`" for n in v) for k, v in partes.items())
+           + ". Cada parte lleva la misma cabecera; se leen con pandas (`pd.concat`) o concatenando.\n"
+           if partes else "")
         + "\nClaves: `contract_id` une expedientes con observaciones, documentos y partidas; "
           "`observation_id` une observaciones con evidencias; `item_id` une conceptos con estadística.\n",
         encoding="utf-8",

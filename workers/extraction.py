@@ -55,6 +55,15 @@ def extract_bc3_bytes(con, document_id: int, contract_id: str, data: bytes,
     con.execute("DELETE FROM measurements WHERE document_id=?", (document_id,))
     con.execute("DELETE FROM item_decompositions WHERE document_id=?", (document_id,))
 
+    # Todos los conceptos del BC3 (precios básicos incluidos) para la composición (~D) de cada partida
+    con.execute("DELETE FROM doc_concepts WHERE document_id=?", (document_id,))
+    for cd, cf in b.concepts.items():
+        desc_cf = cf.text if (cf.text and len(cf.text) > len(cf.summary or "")) else cf.summary
+        con.execute(
+            "INSERT OR REPLACE INTO doc_concepts(document_id, code, description, unit, price, kind) VALUES(?,?,?,?,?,?)",
+            (document_id, cd, (desc_cf or "").strip()[:2000], cf.unit, cf.price, cf.kind),
+        )
+
     for code, ch in chapters.items():
         con.execute(
             "INSERT INTO budget_chapters(document_id, contract_id, code, title, amount, parent_code, level) VALUES(?,?,?,?,?,?,?)",

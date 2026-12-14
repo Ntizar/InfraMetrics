@@ -36,6 +36,19 @@ let CONTRACTS = [];    // {i, id, title, provIdx, yearIdx, budget, award, date, 
 let DOCS = [];         // [title, url, format] — documento original de la observación
 let OBSV = { idx: -1, sort: 'price', dir: 'desc', limit: 100 };
 let ITEM_NE = [];      // nº de observaciones de categoría E por concepto
+let COMP = null;       // composición típica (BC3 ~D) por concepto: {idx: [nModal, nDocs, [[desc,ud,precio,factor,rend,tipo]...]]}
+let _compPid = null;
+function cargarComposiciones() {
+  if (_compPid) return _compPid;
+  const v = encodeURIComponent((D.generado || '').slice(0, 13));
+  _compPid = fetch('composiciones.json?v=' + v).then((r) => r.ok ? r.json() : {}).then((j) => {
+    COMP = j || {};
+    const h = parseHash();
+    if ((h.parts[0] || '') === 'stats') render();
+  }).catch(() => { COMP = {}; });
+  return _compPid;
+}
+let BU = { y: '', p: '' };   // filtro del presupuesto (año / provincia)
 let YEARS = [];        // números
 let CATS = ['E', 'D'];
 let AGG = null;        // agregados generales
@@ -123,6 +136,8 @@ function prep() {
     if (o[4] === catE) ITEM_NE[o[0]]++;
   }
   DOCS = D.documentos || [];
+  COMP = null;            // se carga bajo demanda: composiciones.json (solo al abrir fichas)
+  cargarComposiciones();
 
   const nObsC = new Array(D.contratos.length).fill(0);
   for (const o of D.obs) nObsC[o[5]]++;
@@ -364,6 +379,10 @@ function render() {
       go('agrupar', Object.assign({}, cur.q, { dim: AG.dim, met: AG.met, [el.id.slice(2)]: el.value }));
     } else if (sec === 'proyectos' && el.id === 'p-flt') {
       PJ.q = el.value; renderProyectosTable();
+    } else if (sec === 'presupuesto' && el.id === 'buy') {
+      BU.y = el.value; render();
+    } else if (sec === 'presupuesto' && el.id === 'bup') {
+      BU.p = el.value; render();
     } else if (sec === 'presupuesto' && el.classList && el.classList.contains('cqty')) {
       const a = cestaGet(); const ent = a.find((x) => x.code === el.dataset.code);
       if (ent) { ent.qty = Math.max(0, +el.value || 0); cestaSet(a); render(); }
@@ -694,6 +713,19 @@ function viewStats(q, parts) {
   const arr = filterObs(OBS[idx], f);
   const st = arr.length ? statsOf(arr.map((o) => o[0]), new Set(arr.map((o) => o[4])).size) : null;
   const total = OBS[idx].length;
+  const comp = (COMP && COMP[idx]) || null;
+  const KINDC = { material: 'Material', mano_de_obra: 'Mano de obra', maquinaria: 'Maquinaria', porcentaje: '%', unidad_de_obra: 'Partida' };
+  let compBlock = '';
+  if (comp) {
+    const carr = comp[2] || [];
+    const esPct = (c) => c[5] === 'porcentaje';
+    const csum = carr.reduce((s, c) => s + (!esPct(c) && c[2] ? c[2] * c[3] * c[4] : 0), 0);
+    compBlock = `<div class="card" style="margin-top:10px"><h3>Composición típica <span class="muted" style="font-weight:400;font-size:11.5px">· desglose BC3 (~D) · mismo desglose en ${comp[0]} de ${comp[1]} expedientes</span></h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Componente</th><th>Tipo</th><th>Ud</th><th class="num">Precio</th><th class="num">Rend.</th><th class="num">Aporte</th></tr></thead><tbody>
+    ${carr.map((c) => `<tr><td>${esc(c[0])}</td><td class="small">${esc(KINDC[c[5]] || c[5] || '')}</td><td>${esc(c[1] || '—')}</td><td class="num">${c[2] ? fmtN(c[2]) : '—'}</td><td class="num">${esPct(c) ? (c[3] * c[4] * 100).toFixed(1) + ' %' : fmtN(c[3] * c[4])}</td><td class="num">${!esPct(c) && c[2] ? fmtN(c[2] * c[3] * c[4]) : '—'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted">Aporte = precio básico × factor × rendimiento (BC3). Suma de aportes directos: ${fmtN(csum)} €. Los porcentajes (%) se aplican sobre la suma del resto.</p></div>`;
+  }
   const alts = altItems(idx);
   const altBlock = alts.length ? `<div class="card" style="margin-top:12px"><h3>Alternativas <span class="muted" style="font-weight:400;font-size:11.5px">· misma familia (${esc(it.fam)}) y unidad (${esc(it.unit || '—')}), con observaciones de proyecto</span></h3>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto</th><th class="num">n</th><th class="num">Expedientes</th><th class="num">Mediana</th><th class="num">P25 – P75</th></tr></thead><tbody>
@@ -767,6 +799,7 @@ function viewStats(q, parts) {
     <span class="chip ${it.spec ? 'acc' : ''}" title="${it.spec ? 'Tiene atributo discriminante (resistencia, DN, espesor…)' : 'Agrupa partidas de la familia y unidad sin atributos discriminantes'}">${it.spec ? 'concepto específico' : 'concepto genérico'}</span>
   </div>
   ${it.desc ? `<div class="card" style="margin:10px 0 0"><div class="small muted">Descripción más habitual en los BC3${it.ndesc ? ' · ' + fmtInt(it.ndesc) + ' descripciones distintas' : ''}</div><div style="margin-top:4px;font-size:14.5px;line-height:1.5">${esc(it.desc)}${it.desc.length >= 170 ? '…' : ''}</div></div>` : ''}
+  ${compBlock}
   <div class="pill-row" style="margin:8px 0 0">
     <label class="fld">Cantidad en el presupuesto<input id="cante" type="number" min="0" step="any" value="1" style="width:96px"></label>
     <button class="btn on" data-act="addcesta">Añadir al presupuesto</button>
@@ -867,6 +900,32 @@ function addCesta(code, qty) {
   cestaSet(a);
   renderNav(parseHash().parts[0] || 'resumen');
 }
+function budStats(i) {
+  const arr = OBS[i];
+  if (!arr || !arr.length) return null;
+  const y = BU.y === '' ? null : +BU.y;
+  const p = BU.p === '' || BU.p == null ? -1 : +BU.p;
+  const vals = []; const cs = new Set();
+  for (const o of arr) {
+    if (CATS[o[3]] !== 'E') continue;
+    if (p >= 0 && o[1] !== p) continue;
+    if (y != null && YEARS[o[2]] !== y) continue;
+    vals.push(o[0]); cs.add(o[4]);
+  }
+  return vals.length ? statsOf(vals, cs.size) : null;
+}
+function budDesc() {
+  const y = BU.y === '' ? 'todos los años' : 'año ' + BU.y;
+  const pi = (BU.p === '' || BU.p == null) ? -1 : +BU.p;
+  const p = pi >= 0 ? D.provincias[pi][1] : 'todas las provincias';
+  return 'Mediana E · ' + y + ' · ' + p;
+}
+let _aniosDatos = null;
+function aniosConDatos() {
+  if (_aniosDatos) return _aniosDatos;
+  _aniosDatos = (D.anios || []).map(Number).filter((y) => y >= 1995 && y <= 2026).sort((a, b) => b - a);
+  return _aniosDatos;
+}
 function cestaItems() {
   const porCodigo = new Map();
   for (const it of ITEMS) porCodigo.set(it.code, it);
@@ -874,7 +933,7 @@ function cestaItems() {
   for (const ent of cestaGet()) {
     const it = porCodigo.get(ent.code);
     if (!it) continue;
-    out.push({ it, qty: +ent.qty || 0, st: itemStats(it.i, 'E') });
+    out.push({ it, qty: +ent.qty || 0, st: budStats(it.i) });
   }
   return out;
 }
@@ -901,8 +960,14 @@ function viewPresupuesto() {
       <td><button class="btn sm" data-act="quitar" data-code="${esc(it.code)}" title="Quitar del presupuesto">✕</button></td>
     </tr>`;
   }).join('');
+  const anios = aniosConDatos();
+  const selY = `<select id="buy"><option value="">Todos</option>${anios.map((y) => `<option value="${y}"${String(BU.y) === String(y) ? ' selected' : ''}>${y}</option>`).join('')}</select>`;
+  const selP = `<select id="bup"><option value="-1">Todas</option>${D.provincias.map((p, i) => i === 0 ? '' : `<option value="${i}"${+BU.p === i ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select>`;
   return `
   <h2>Presupuesto <span class="muted" style="font-weight:400;font-size:14px">· ${rows.length} conceptos</span></h2>
+  <div class="card" style="margin:0 0 10px">
+    <div class="pill-row"><label class="fld">Año <select id="buy">${selY.replace('<select id="buy">', '').replace('</select>', '')}</select></label><label class="fld">Provincia <select id="bup">${selP.replace('<select id="bup">', '').replace('</select>', '')}</select></label><span class="small muted">${esc(budDesc())}</span></div>
+  </div>
   <div class="tiles">
     <div class="tile main"><div class="k">Total (mediana)</div><div class="v">${fmtN(tot)} €</div></div>
     <div class="tile"><div class="k">Banda P25 – P75</div><div class="v">${fmtShort(t25)} – ${fmtShort(t75)} €</div></div>
@@ -915,7 +980,7 @@ function viewPresupuesto() {
     <button class="btn sm" data-act="vaciar">Vaciar</button>
     <a class="btn sm" href="#/buscar">Seguir añadiendo →</a>
   </div>
-  <p class="small muted">Mediana y cuantiles de las observaciones de proyecto (categoría E) del concepto, todos los años y provincias. Cambia la cantidad y el total se recalcula. Cada concepto enlaza a su ficha para filtrar y ver las observaciones con su documento original.</p>`;
+  <p class="small muted">Mediana y cuantiles de las observaciones de proyecto (categoría E) del concepto con el año y la provincia elegidos arriba. Cambia la cantidad y el total se recalcula. Cada concepto enlaza a su ficha para ver sus observaciones con su documento original.</p>`;
 }
 function wirePresupuesto() {
   const view = $('#view');

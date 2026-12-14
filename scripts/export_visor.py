@@ -28,6 +28,7 @@ DB = Path("/home/nan/data/inframetrics/inframetrics.db")
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(REPO / "public" / "visor.json"))
+    ap.add_argument("--comps-out", default="")
     ap.add_argument("--db", default=str(DB))
     args = ap.parse_args()
 
@@ -45,6 +46,18 @@ def main() -> int:
         ORDER BY i.id
     """).fetchall()
     item_idx = {r[0]: n for n, r in enumerate(items)}
+
+    # composición típica (BC3 ~D) por concepto: [n_sig, n_docs, [[desc, ud, precio, factor, rend, tipo], ...]]
+    composiciones: dict = {}
+    for iid, n_docs, docs_total, payload in cur.execute(
+            "SELECT item_id, n_docs, docs_total, payload FROM item_compositions"):
+        ix = item_idx.get(iid)
+        if ix is None:
+            continue
+        try:
+            composiciones[str(ix)] = [n_docs, docs_total, json.loads(payload)]
+        except Exception:
+            continue
     familias = sorted({r[3] for r in items if r[3]})
     fam_idx = {f: n for n, f in enumerate(familias)}
     unidades = sorted({r[4] or "" for r in items})
@@ -234,6 +247,11 @@ def main() -> int:
     }
     blob = json.dumps(out, separators=(",", ":"), ensure_ascii=False)
     Path(args.out).write_text(blob, encoding="utf-8")
+    # composiciones aparte: el visor las pide solo al abrir una ficha (no engorda el JSON principal)
+    cblob = json.dumps(composiciones, separators=(",", ":"), ensure_ascii=False)
+    comps_path = Path(args.comps_out) if args.comps_out else (Path(args.out).parent / "composiciones.json")
+    comps_path.write_text(cblob, encoding="utf-8")
+    print(f"composiciones.json: {len(cblob):,} bytes · {len(composiciones):,} conceptos con desglose")
     print(f"visor.json: {len(blob):,} bytes · items {len(items):,} · obs {len(obs):,} · "
           f"contratos {len(contratos)} · evidencias {len(evidencias)}")
     return 0

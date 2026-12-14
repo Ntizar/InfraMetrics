@@ -111,6 +111,36 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   77 MB (<100 MB, tope de GitHub): se quitó `contract_title` (está en `expedientes.csv` por `contract_id`)
   para no rebasarlo.
 
+### Composición de partidas y presupuesto con filtro (14-dic-2026, noche 3)
+
+- **Tabla `doc_concepts`**: todos los conceptos de cada BC3 con descomposición (~D), incluidos los
+  precios básicos (materiales, mano de obra, maquinaria, porcentajes): `code, description, unit,
+  price, kind`. La rellena `scripts/bc3_conceptos.py` (re-descarga los 233 docs con ~D; idempotente,
+  `--limit/--delay/--shard/--shards/--cooldown`) y también `workers/extraction.py` en extracciones
+  nuevas. **Ojo WAF PLACSP**: lanzar más de 3 descargas en paralelo devuelve «Request Rejected»
+  (HTTP 200 con HTML de F5); el script espera con backoff (`--cooldown`) y un único proceso con
+  `--delay 1.2` va bien.
+- **Tabla `item_compositions`**: `scripts/build_compositions.py` (2-3 s) elige para cada concepto la
+  **forma modal** de su descomposición entre sus expedientes (firma = hijos normalizados con su factor
+  y rendimiento) y guarda hasta 8 componentes con precio básico, unidad, tipo, factor y rendimiento;
+  `n_docs` = expedientes con esa misma forma, `docs_total` = expedientes con descomposición. Sale la
+  composición real: p. ej. luminaria = camión grúa (maquinaria, 0,55 h) + oficial 1.ª (0,8 h) +
+  oficial 2.ª (1 h) + furgón (0,25 h) + aislantes (material) + 3 % pequeño material, costes
+  indirectos y seguridad y salud.
+- **Visor — ficha**: bloque **Composición típica** con tabla Componente · Tipo · Ud · Precio · Rend. ·
+  Aporte (precio × factor × rendimiento) y suma de aportes directos; los `%` se muestran como
+  porcentaje sobre la suma y no como aporte. Los datos van en `visor.json` →
+  `composiciones: {"<itemIdx>": [n_docs, docs_total, [[desc, ud, precio, factor, rend, tipo], ...]]}`.
+- **Presupuesto con filtro**: `#/presupuesto` tiene selectores de **año** y **provincia** (`BU`); cada
+  línea se recalcula con `budStats()` (observaciones E del concepto con ese año/provincia) y la
+  cabecera dice el filtro activo (`budDesc()`). Sin muestra con el filtro → «—» y cuenta en «Sin
+  precio».
+- **Unidades mojibake**: 7 filas de `raw_items.unit` con «DÝa.» y «m2·cm» reparadas a mano
+  (`Día.`); no quedan unidades con basura.
+- **CSV partidos**: `export_csv.py` parte en `_p01`, `_p02` los CSV > 45 MB (`observaciones_p01.csv` 45,0 MB + `_p02` 40,0 MB; `partidas_crudas_p01.csv` 45,0 MB + `_p02` 29,0 MB; 147.431 filas de observaciones en 2 partes); así el repo no acumula ficheros de 85 MB.
+- Tests: `TestComposicion` (forma modal y aporte) y comprobación de que la extracción rellena
+  `doc_concepts` (17/17 OK).
+
 ### Presupuesto, descripciones y alternativas (2026-12-14, noche 2)
 
 - **Constructor de presupuesto (`#/presupuesto`)**: en cada ficha hay «Cantidad en el presupuesto» +

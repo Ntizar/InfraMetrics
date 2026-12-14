@@ -496,3 +496,26 @@ CREATE TABLE IF NOT EXISTS budget_analyses (
 CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
   item_id UNINDEXED, name, description, family, subfamily, synonyms
 );
+
+-- Todos los conceptos de cada BC3 (incluidos precios básicos: materiales, mano de obra y maquinaria)
+-- para poder explicar la composición (~D) de cada partida.
+CREATE TABLE IF NOT EXISTS doc_concepts (
+  document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+  code TEXT,
+  description TEXT,
+  unit TEXT,
+  price REAL,
+  kind TEXT,
+  PRIMARY KEY (document_id, code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_decomp_doc_parent ON item_decompositions(document_id, parent_code);
+
+-- Composición típica por concepto normalizado (forma modal de la ~D entre sus expedientes)
+CREATE TABLE IF NOT EXISTS item_compositions (
+  item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  n_docs INTEGER,
+  docs_total INTEGER,
+  payload TEXT,
+  built_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);

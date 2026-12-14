@@ -16,7 +16,7 @@ Responde, con trazabilidad hasta el documento original, a:
 
 | Bloque | Estado |
 |---|---|
-| Descubrimiento PLACSP (ATOM + ZIP mensual) | ✅ 8.737 expedientes de obra en BD, 82.263 documentos referenciados |
+| Descubrimiento PLACSP (ATOM + ZIP mensual) | ✅ 8.737 expedientes de obra en BD, 88.917 documentos referenciados |
 | Descarga de BC3 y extracción FIEBDC-3 + CSV/XLSX | ✅ en marcha por lotes (ver `PROGRESS.md` para el último recuento) |
 | Normalización determinista v1 | ✅ familias, atributos técnicos, código canónico, ID `IM-…` |
 | Reconstrucción contractual (baja global) | ✅ marcada como **D** (estimación) hasta tener oferta/certificación |
@@ -107,12 +107,14 @@ temporales: se reconstruyen del corpus y de los backups, y lo que sobrevive es e
 
 | Fichero | Qué es |
 |---|---|
-| `public/visor.json` | dataset compacto del visor: catálogos (items con descripción, provincias, años, categorías, contratos con url, documentos con url) + una fila por observación (con índice de documento original) + 300 evidencias (≈12,4 MB) |
+| `public/visor.json` | dataset compacto del visor: catálogos (items con descripción, provincias, años, categorías, contratos con url, documentos con url) + una fila por observación (con índice de documento original) + 300 evidencias (≈12,9 MB) |
 | `public/index.html`, `visor.css`, `visor.js` | visor estático sin dependencias: buscador de conceptos, ficha con distribución/boxplot/histograma/evolución, comparador, constructor de estadísticas por dimensión y métrica, expedientes y metodología — todo calculado en el navegador |
-| `scripts/export_visor.py` | genera `public/visor.json` desde la BD: `python scripts/export_visor.py` |
+| `scripts/export_visor.py` | genera `public/visor.json` y `public/composiciones.json` (composición ~D por concepto, la pide el visor al abrir una ficha) |
 | `scripts/export_publico.py` | regenera `public/visor.json` + `public/README.md` (lo llama el cron) |
-| `datos/*.csv` (12 ficheros) | dataset completo: 654.405 filas en 12 tablas (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad). `observaciones.csv` incluye `contract_url`, `document_url` y `document_title` |
-| `scripts/export_csv.py` | regenera los CSV desde la BD |
+| `datos/*.csv` (12 ficheros) | dataset completo: 717.892 filas en 12 tablas (los CSV >45 MB se parten en `_p01`, `_p02`…) (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad). `observaciones.csv` incluye `contract_url`, `document_url` y `document_title` |
+| `scripts/export_csv.py` | regenera los CSV desde la BD (parte en `_pNN` los que pasan de 45 MB) |
+| `scripts/bc3_conceptos.py` | re-baja los BC3 con descomposición (~D) y guarda todos sus conceptos en `doc_concepts` (materiales, mano de obra, maquinaria) |
+| `scripts/build_compositions.py` | calcula `item_compositions`: composición típica (forma modal de la ~D) por concepto |
 
 `~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00) re-exporta, hace commit + push y
 publica una versión nueva de la página de Conduit (`inframetrics-precios-reales-de-obra-7e4b6e`).

@@ -33,6 +33,9 @@ Generado el {fecha} por `scripts/export_publico.py` (llama a `scripts/export_vis
 - `visor.json`: dataset compacto — catálogos (familias, unidades, provincias, años, categorías) y una
   fila por observación: `[itemIdx, precio, provIdx, añoIdx, catIdx, contratoIdx]`. Incluye 300
   fragmentos de evidencia y los contratos con observaciones.
+- `composiciones.json`: composición típica de cada concepto (desglose BC3 ~D: materiales, mano de
+  obra, maquinaria, con precio básico, rendimiento y aporte) por índice de concepto; el visor la
+  pide solo al abrir una ficha.
 - `README.md`: este fichero.
 
 Para regenerar:
