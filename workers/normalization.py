@@ -18,7 +18,8 @@ def normalize_pendientes(con, limit: int = 20000) -> dict:
 
     rows = con.execute(
         """SELECT r.id, r.description, r.unit, r.unit_price, r.quantity, r.economic_date,
-                  r.contract_id, r.document_id, r.extracted_at, c.published_at, c.province_code, c.ccaa_code
+                  r.contract_id, r.document_id, r.extracted_at, r.page_no, r.evidence,
+                  c.published_at, c.province_code, c.ccaa_code
            FROM raw_items r
            LEFT JOIN normalized_items n ON n.raw_item_id = r.id
            LEFT JOIN contracts c ON c.id = r.contract_id
