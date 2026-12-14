@@ -12,12 +12,14 @@
 |---|---|
 | Expedientes ingeridos (solo obra) | 8.737 (de 60.554 del ZIP 202611 + ATOM vigente) |
 | Expedientes con adjudicación | 4.026 |
-| Documentos referenciados | 82.359 (la mayoría enlaces del ATOM descartados; ver §3) |
-| Documentos descargados y verificados (`status=ok`) | creciendo por lotes (`scripts/bulk_detalle.sh`) |
-| Partidas extraídas (`raw_items`) | 58.440+ |
-| Observaciones de precio | 35.525 (E=29.741 de proyecto; D=5.784 reconstruidas por baja global) |
-| Conceptos normalizados (`items`) | 1.156 |
-| Expedientes con observaciones | 85 |
+| Documentos referenciados | 83.316 (1.053 de fichas de detalle; la mayoría enlaces del ATOM descartados, ver §4) |
+| Documentos descargados y verificados (`status=ok`) | 128 al cierre de esta nota (subiendo por lotes) |
+| Fichas de detalle leídas | 23 (subiendo con `scripts/bulk_detalle.sh`) |
+| Partidas extraídas (`raw_items`) | 66.518 |
+| Observaciones de precio | 73.603 (E=66.518 de proyecto; D=7.085 reconstruidas por baja global) |
+| Conceptos normalizados (`items`) | 19.920 (los no clasificados van uno por descripción, no en cajón único) |
+| Expedientes con observaciones | 87 con E · 36 con D |
+| Filas de estadística | 65.556 |
 
 Comprobación rápida:
 ```bash
@@ -43,7 +45,14 @@ sqlite3 ~/data/inframetrics/inframetrics.db "select evidence_category, count(*) 
   calidad, metodología, api.
 - Auditor con BC3 real subido por multipart: `n_partidas=3, n_comparables=2` (Excavación m3:
   mediana 21,29 €; Hormigón HA-30 bombeado: 587,96 € con confianza media; tubería DN300 sin comparable).
-- Suite `python -m unittest discover -s tests` → **10 tests OK**.
+- Suite `python -m unittest discover -s tests` → **11 tests OK**.
+- Cron Hermes instalado (no_agent, deliver local): `inframetrics-backup` 03:50 UTC,
+  `inframetrics-feed` 04:15, `inframetrics-lote` 04:30 (scripts en `~/.hermes/scripts/`).
+  Copia de seguridad probada: `~/backups/inframetrics/inframetrics-2026-12-14.db.gz` (61 MB).
+- Taxonomía: los conceptos «varios» ya no se agrupan todos en un único cajón: cada descripción es
+  su propio concepto de baja confianza; nuevas familias `seguridad_salud`, `medio_ambiente`,
+  `mano_de_obra`; `scripts/renormalize_all.py` reconstruye normalización, D y estadística desde
+  `raw_items` (18 s). `varios` bajó del 29 % al 28 % de las observaciones (queda trabajo).
 
 ### Cómo levantarlo
 ```bash
@@ -74,7 +83,13 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
 11. **Arranque de API**: `init_db()` no hace DDL si existe `meta.schema_version`, para convivir con
     los lotes que escriben (antes fallaba con `database is locked`).
 12. **Disco**: blobs borrados tras extraer (`--purge`), conservando sha256/size/URL; el ZIP mensual
-    se borra tras ingerirlo. Disco al 92 % (≈1,6 GB libres): vigilar en cada lote.
+    se borra tras ingerirlo. Disco al 93 % (≈1,4 GB libres): vigilar en cada lote.
+13. **«varios»**: nunca se agrupan partidas heterogéneas en un solo item; cada descripción sin
+    familia es un concepto propio con confianza 0,3. `renormalize_all.py` permite rehacer toda la
+    taxonomía desde `raw_items` sin re-descargar nada.
+14. **Cron**: no hay crontab de usuario utilizable (permiso denegado); se usa el cron de Hermes con
+    scripts puros (`no_agent`) en `~/.hermes/scripts/`. `inframetrics-lote` usa lock y omite si hay
+    un `run_pipeline.py` vivo.
 
 ## 3. Pendiente / siguientes pasos (en orden)
 
