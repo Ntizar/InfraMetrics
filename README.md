@@ -98,6 +98,21 @@ Variables: `INFRAMETRICS_DB`, `INFRAMETRICS_DATA_DIR`, `INFRAMETRICS_API_PORT`,
 - `docs/COSTES.md` — coste (0 € de IA) y recursos medidos.
 - `AGENTS.md` — instrucciones permanentes para futuros agentes.
 
+## Datos a GitHub, temporales en la VM
+
+El repo es la fuente de verdad de **qué hay**; la BD y los blobs (`~/data/inframetrics/`) son
+temporales: se reconstruyen del corpus y de los backups, y lo que sobrevive es el repo.
+
+| Fichero | Qué es |
+|---|---|
+| `public/datos.json` | dataset exportado (resumen, conceptos con estadística, familias, proyectos, cobertura, calidad, metodología) |
+| `public/index.html` | web estática autocontenida (CSS+JS+datos incrustados), sin API |
+| `scripts/export_publico.py` | regenera ambos desde la BD: `python scripts/export_publico.py` |
+| `scripts/plantilla_publico.html` | plantilla de la página |
+
+`~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00) re-exporta, hace commit + push y
+publica una versión nueva de la página de Conduit (`inframetrics-precios-reales-de-obra-7e4b6e`).
+
 ## Limitaciones conocidas
 
 - Normalización **determinista v1**: sin capa semántica ni validación humana todavía; parte de las
