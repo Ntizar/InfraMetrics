@@ -205,6 +205,35 @@ def main() -> int:
               (SELECT count(*) FROM price_evidence)
         """).fetchone()
     ))
+    # ---- precio real de venta: baja de adjudicación (award_amount / budget_amount) ----
+    def _q(v, q):
+        v = sorted(v)
+        if not v:
+            return None
+        k = (len(v) - 1) * q
+        f = int(k)
+        c = min(f + 1, len(v) - 1)
+        return round(v[f] + (v[c] - v[f]) * (k - f), 4)
+    _baja = [r[0] for r in cur.execute("""
+        SELECT 1.0*award_amount/budget_amount FROM contracts
+        WHERE is_construction=1 AND budget_amount>0 AND award_amount>0
+          AND 1.0*award_amount/budget_amount BETWEEN 0.3 AND 1.2""").fetchall()]
+    _by_year = {}
+    for y, rat in cur.execute("""
+        SELECT CAST(substr(COALESCE(NULLIF(award_date,''), published_at),1,4) AS INTEGER) y,
+               1.0*award_amount/budget_amount
+        FROM contracts
+        WHERE is_construction=1 AND budget_amount>0 AND award_amount>0
+          AND 1.0*award_amount/budget_amount BETWEEN 0.3 AND 1.2
+          AND y IS NOT NULL""").fetchall():
+        _by_year.setdefault(y, []).append(rat)
+    resumen["baja"] = {
+        "n": len(_baja),
+        "med": _q(_baja, 0.5), "p25": _q(_baja, 0.25), "p75": _q(_baja, 0.75),
+        "mean": round(sum(_baja) / len(_baja), 4) if _baja else None,
+        "por_anio": [[y, len(v), _q(v, 0.5)] for y, v in sorted(_by_year.items()) if len(v) >= 5],
+        "fuente": "award_amount / budget_amount de expedientes de obra de PLACSP con ambos importes",
+    }
     calidad = {
         "categorias": [
             {"evidence_category": r[0], "price_type": r[1], "n": r[2]}

@@ -226,7 +226,10 @@ def main() -> int:
            + ". Cada parte lleva la misma cabecera; se leen con pandas (`pd.concat`) o concatenando.\n"
            if partes else "")
         + "\nAdemás: `mano_de_obra.csv` — líneas de mano de obra de los BC3 (documento, contrato, provincia, año, "
-          "título original, categoría, gremio, unidad, precio €/h y URL del documento); lo genera `scripts/build_personal.py`.\n"
+          "título original, categoría, gremio, unidad, precio €/h y URL del documento); lo genera `scripts/build_personal.py`. "
+          "Y la misma información en SQLite comprimido (10 tablas, 525.000 filas): "
+          "https://github.com/Ntizar/InfraMetrics/releases/download/datos/inframetrics.db.gz "
+          "(descomprimir con `gunzip`; lo genera `scripts/export_sqlite.py`).\n"
         + "\nClaves: `contract_id` une expedientes con observaciones, documentos y partidas; "
           "`observation_id` une observaciones con evidencias; `item_id` une conceptos con estadística.\n",
         encoding="utf-8",

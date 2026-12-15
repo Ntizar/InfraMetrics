@@ -111,6 +111,39 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   77 MB (<100 MB, tope de GitHub): se quitó `contract_title` (está en `expedientes.csv` por `contract_id`)
   para no rebasarlo.
 
+### SS y pluses, precio real de venta, SQLite y unidades (15-dic-2026, mañana)
+
+- **Seguridad Social y pluses en `#/personal`**: nueva columna «Con cuota empresa €/h» (peón ordinario
+  19,88 → 27,31 €/h) y tarjeta con el desglose de la **cuota empresa 2026** (Orden PJC/297/2026,
+  BOE 31-03-2026; AT/EP construcción CNAE 41-43 = 6,70 %, DA 61.ª TRLGSS RDL 3/2026):
+  contingencias comunes 23,60 + MEI 0,75 + desempleo 5,50 (indefinido; 6,70 temporal) + FOGASA 0,20
+  + FP 0,60 + AT/EP 6,70 = **37,35 % (×1,3735)** indefinido / 38,55 % temporal. Aviso: el BC3 no trae
+  SS ni pluses; se aplica como si el precio básico fuese salario bruto. Pluses: plus extrasalarial
+  provincial del convenio 2026 ≈ 3,1–6,7 €/día (≈0,4–0,9 €/h) — **no** incluidos en la cifra.
+- **Precio real de venta (competencia)**: `resumen.baja` en `visor.json` calculado sobre
+  **3.952 adjudicaciones** con presupuesto y adjudicación: ratio mediano 0,9467 (**baja 5,3 %**),
+  media 0,9146 (8,5 %), P25–P75 0,87–0,99; por año (2025: 0,9045; 2026: 0,9496). KPI nuevo en
+  Resumen («Baja mediana de adjudicación»), y en `#/presupuesto`: columna **«Venta est. €/ud»**,
+  casilla **«Venta estimada (con baja)»** y CSV con `venta_estimada` (usa el ratio del año filtrado
+  si tiene n ≥ 10).
+- **SQLite (`.db`)**: `scripts/export_sqlite.py` empaqueta `datos/*.csv` en **`inframetrics.db.gz`**
+  (10 tablas, 525.383 filas, 189 MB → **23,2 MB** comprimido) y se publica en el release
+  `datos`: https://github.com/Ntizar/InfraMetrics/releases/download/datos/inframetrics.db.gz
+  (no va en git: `datos/inframetrics.db.gz` ignorado; cron semanal lo regenera y sube).
+  Decisión: **JSON para el visor** (sin backend, 13 MB) + **SQLite para análisis** (pandas/DB Browser).
+- **Unidades**: 15 unidades normalizadas en el catálogo (`ud, m, m2, m3, kg, t, l, h, mes, pa, dia,
+  km, m3km, %, sin unidad`; las 142 variantes crudas del BC3 colapsan) y tabla nueva **«Por unidad de
+  medida»** en Explorar (conceptos, observaciones, mediana, P25–P75).
+- **Cobertura (por qué salen «pocos» proyectos)**: 189 expedientes con precios de 8.772 contratos de
+  obra, pero **solo 339 de 8.433 fichas de detalle leídas**; de las fichas leídas, el **65 %** trae
+  BC3. Cuello de botella = leer fichas (120/día en el cron → 70 días). Parcheado
+  `scripts/bulk_bc3_scrape.py --detalles`: si no quedan expedientes con pista BC3 en el ATOM, completa
+  con cualquier expediente de obra sin ficha. Lanzado bucle en 2.º plano (`detalle_bulk.log`):
+  ronda 1 = 150 fichas, 150 ok, **97 con BC3**, 3.545 documentos descubiertos en 248 s → ~3,8 h
+  para las 8.400 restantes; el cron nocturno descargará/extraerá los BC3 (límite 40/día, ampliable).
+- `?v=9`; `tests` 18/18 OK; docs (`README.md`, `docs/LIMITACIONES.md`) con SS, baja, SQLite y
+  cobertura; cron `inframetrics-export.sh` sube el `.db.gz` al release `datos`.
+
 ### Precio de la hora de personal y familias en orden alfabético (15-dic-2026)
 
 - **Factores ordenados alfabéticamente** («naturaleza de los trabajos»): `D.familias` ya salía ordenada

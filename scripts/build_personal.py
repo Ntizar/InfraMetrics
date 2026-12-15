@@ -195,12 +195,36 @@ def main() -> None:
         por_rol[d["rol"]].append(d["precio"])
         docs_rol[d["rol"]].add(d["document_id"])
 
+    # Cuota empresarial a la Seguridad Social 2026 (Orden PJC/297/2026, BOE 31-03-2026;
+    # DA 61.ª TRLGSS, RDL 3/2026: tarifa AT/EP CNAE 41/42/43 = 6,70 %). En % sobre base.
+    CARGAS = {
+        "anio": 2026,
+        "fuente": "Orden PJC/297/2026 (BOE 31-03-2026); DA 61.ª TRLGSS (RDL 3/2026) — AT/EP construcción (CNAE 41-43) 6,70 %",
+        "conceptos": [
+            ["Contingencias comunes", 23.60],
+            ["Mecanismo de equidad intergeneracional (MEI)", 0.75],
+            ["Desempleo — contrato indefinido", 5.50],
+            ["Desempleo — contrato temporal", 6.70],
+            ["FOGASA", 0.20],
+            ["Formación profesional", 0.60],
+            ["AT/EP — construcción (CNAE 41/42/43)", 6.70],
+        ],
+        "total_indefinido": 37.35,
+        "total_temporal": 38.55,
+        "factor_indefinido": 1.3735,
+        "factor_temporal": 1.3855,
+        "pluses": "no incluidos: plus extrasalarial provincial del convenio de construcción 2026 ≈ 3,1 a 6,7 €/día (≈ 0,4 a 0,9 €/h a 8 h/día)",
+        "aviso": "se aplica como si el precio básico del BC3 fuese salario bruto horario (lo habitual en FIEBDC-3); si el cuadro ya trae cargas sociales, no lo multipliques",
+    }
     roles = []
     for rid, name in ROLES:
         if not por_rol.get(rid):
             continue
         o = {"id": rid, "name": name, "docs": len(docs_rol[rid])}
         o.update(st(por_rol[rid]))
+        o["med_ss"] = round(o["med"] * CARGAS["factor_indefinido"], 2)
+        o["p25_ss"] = round(o["p25"] * CARGAS["factor_indefinido"], 2)
+        o["p75_ss"] = round(o["p75"] * CARGAS["factor_indefinido"], 2)
         roles.append(o)
 
     # --- por título original (texto normalizado estándar) ---
@@ -245,6 +269,7 @@ def main() -> None:
         "titulos": titulos,
         "gremios": gremios,
         "por_anio": anios,
+        "cargas": CARGAS,
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

@@ -40,7 +40,21 @@ def seleccionar(limit: int) -> list[str]:
                       AND (b.doc_type='presupuesto_bc3' OR lower(b.title) LIKE '%bc3%' OR lower(b.title) LIKE '%medici%'))
                ORDER BY (c.award_amount IS NOT NULL) DESC, COALESCE(c.budget_amount,0) DESC, c.published_at DESC
                LIMIT ?""", (limit,)).fetchall()
-        return [r["id"] for r in rows]
+        ids = [r["id"] for r in rows]
+        # Fallback: si ya no quedan expedientes con pista BC3 en el ATOM, completar con
+        # cualquier expediente de obra sin ficha leída (la ficha «Presupuesto proyecto BC3»
+        # aparece en ~47 % de las fichas leídas hasta ahora).
+        if len(ids) < limit:
+            extra = con.execute(
+                """SELECT c.id FROM contracts c
+                   WHERE c.url IS NOT NULL AND c.is_construction = 1
+                     AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.contract_id=c.id AND d.source_key='placsp_detalle')
+                     AND c.id NOT IN (%s)
+                   ORDER BY (c.award_amount IS NOT NULL) DESC, COALESCE(c.budget_amount,0) DESC, c.published_at DESC
+                   LIMIT ?""" % (",".join("?" * len(ids)) or "NULL"),
+                (*ids, limit - len(ids))).fetchall()
+            ids += [r["id"] for r in extra]
+        return ids
     finally:
         con.close()
 

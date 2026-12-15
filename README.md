@@ -112,11 +112,12 @@ temporales: se reconstruyen del corpus y de los backups, y lo que sobrevive es e
 | `public/index.html`, `visor.css`, `visor.js` | visor estático sin dependencias: buscador de conceptos, ficha con distribución/boxplot/histograma/evolución, comparador, constructor de estadísticas por dimensión y métrica, expedientes y metodología — todo calculado en el navegador |
 | `scripts/export_visor.py` | genera `public/visor.json` y `public/composiciones.json` (composición ~D por concepto, la pide el visor al abrir una ficha) |
 | `scripts/export_publico.py` | regenera `public/visor.json` + `public/README.md` (lo llama el cron) |
-| `datos/*.csv` (13 ficheros) | dataset completo: 717.892 filas en 12 tablas + `mano_de_obra.csv` (6.446 líneas laborales con categoría, gremio y €/h) (los CSV >45 MB se parten en `_p01`, `_p02`…) (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad). `observaciones.csv` incluye `contract_url`, `document_url` y `document_title` |
+| `datos/*.csv` (13 ficheros) | dataset completo: 717.892 filas en 12 tablas + `mano_de_obra.csv` (6.446 líneas laborales con categoría, gremio y €/h). También en SQLite: [inframetrics.db.gz](https://github.com/Ntizar/InfraMetrics/releases/download/datos/inframetrics.db.gz) (10 tablas, ~525.000 filas, 23 MB comprimido) | (los CSV >45 MB se parten en `_p01`, `_p02`…) (expedientes, documentos, partidas, conceptos, observaciones, evidencias, estadística, adjudicaciones, proyectos, mediciones, calidad). `observaciones.csv` incluye `contract_url`, `document_url` y `document_title` |
 | `scripts/export_csv.py` | regenera los CSV desde la BD (parte en `_pNN` los que pasan de 45 MB) |
 | `scripts/bc3_conceptos.py` | re-baja los BC3 con descomposición (~D) y guarda todos sus conceptos en `doc_concepts` (materiales, mano de obra, maquinaria) |
 | `scripts/build_compositions.py` | calcula `item_compositions`: composición típica (forma modal de la ~D) por concepto |
 | `scripts/build_personal.py` | calcula el precio de la hora de personal: `public/personal.json` y `datos/mano_de_obra.csv` (escalafón de categorías desde aprendiz/peón hasta ingeniero, con gremio y título original del BC3) |
+| `scripts/export_sqlite.py` | empaqueta el dataset en una SQLite: `datos/inframetrics.db.gz` (10 tablas, 525.383 filas, 23 MB) que se sube al release `datos` de GitHub (no se commitea) |
 
 `~/.hermes/scripts/inframetrics-export.sh` (domingo 06:00) re-exporta, hace commit + push y
 publica una versión nueva de la página de Conduit (`inframetrics-precios-reales-de-obra-7e4b6e`).

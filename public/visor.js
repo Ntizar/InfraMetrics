@@ -440,6 +440,7 @@ function viewResumen() {
     ${k('Expedientes', fmtInt(R.contratos), 'PLACSP · ' + fmtInt(R.adjudicados) + ' adjudicados')}
     ${k('Observaciones', fmtInt(R.obs_total), fmtInt(R.obs_e) + ' E · ' + fmtInt(R.obs_d) + ' D', 'acc')}
     ${k('Expedientes con precios', fmtInt(R.contratos_con_precios), 'con BC3 extraído')}
+    ${R.baja ? k('Baja mediana de adjudicación', fmtN((1 - R.baja.med) * 100) + ' %', 'n=' + fmtInt(R.baja.n) + ' · P25–P75 ' + fmtN((1 - R.baja.p75) * 100) + '–' + fmtN((1 - R.baja.p25) * 100) + ' %', 'acc') : ''}
     ${k('Conceptos', fmtInt(R.items), fmtInt(n3) + ' con n ≥ 3 (E)', 'green')}
     ${k('Documentos', fmtInt(R.docs_total), fmtInt(R.docs_ok) + ' con texto ok')}
     ${k('Estadísticas', fmtInt(R.stats), 'concepto × ámbito × evidencia')}
@@ -944,6 +945,22 @@ function aniosConDatos() {
   _aniosDatos = (D.anios || []).map(Number).filter((y) => y >= 1995 && y <= 2026).sort((a, b) => b - a);
   return _aniosDatos;
 }
+function bajaRatio() {
+  const B = D.resumen && D.resumen.baja;
+  if (!B || !B.med) return null;
+  if (BU.y !== '') {
+    const row = (B.por_anio || []).find((r) => String(r[0]) === String(BU.y));
+    if (row && row[1] >= 10) return row[2];
+  }
+  return B.med;
+}
+function bajaNota() {
+  const B = D.resumen && D.resumen.baja;
+  if (!B) return '';
+  const r = bajaRatio();
+  const by = (BU.y !== '' && r !== B.med) ? 'año ' + BU.y : 'mediana histórica';
+  return by + ' · ratio adjudicación/presupuesto ' + (r ? fmtN(r * 100) : '—') + ' % (baja ' + (r ? fmtN((1 - r) * 100) : '—') + ' %; n=' + fmtInt(B.n) + ')';
+}
 function cestaItems() {
   const porCodigo = new Map();
   for (const it of ITEMS) porCodigo.set(it.code, it);
@@ -963,15 +980,17 @@ function viewPresupuesto() {
       <div class="pill-row"><a class="btn on" href="#/buscar">Buscar conceptos</a></div>
       <p class="small muted">Los importes usan la <b>mediana nacional</b> de las observaciones de proyecto (categoría E) de cada concepto, con su banda P25–P75. Es una estimación de orden de magnitud, no un proyecto: cada fila enlaza a su ficha, donde puedes filtrar por año y provincia y ver las observaciones con su documento original.</p></div>`;
   }
-  let tot = 0, t25 = 0, t75 = 0, sin = 0;
+  let tot = 0, t25 = 0, t75 = 0, sin = 0, tventa = 0;
+  const ratio = bajaRatio();
   const trs = rows.map(({ it, qty, st }) => {
     const imp = st ? st.median * qty : null;
-    if (st && st.p25 != null) { tot += imp; t25 += st.p25 * qty; t75 += st.p75 * qty; } else sin++;
+    if (st && st.p25 != null) { tot += imp; t25 += st.p25 * qty; t75 += st.p75 * qty; if (ratio) tventa += st.median * ratio * qty; } else sin++;
     return `<tr>
       <td><a href="#/stats/${it.i}" style="color:inherit;text-decoration:underline dotted"><b>${esc(it.name)}</b></a><div class="cd">${esc(it.code)}</div></td>
       <td>${esc(it.unit || '—')}</td>
       <td class="num"><input class="cqty" data-code="${esc(it.code)}" type="number" step="any" min="0" value="${qty}" style="width:80px;text-align:right"></td>
       <td class="num">${st ? fmtN(st.median) : '—'}</td>
+      <td class="num">${st && ratio ? fmtN(st.median * ratio) : '—'}</td>
       <td class="num">${st ? fmtInt(st.n) : '0'}</td>
       <td class="num"><b>${imp != null ? fmtN(imp) + ' €' : '—'}</b></td>
       <td class="num">${st ? fmtShort(st.p25 * qty) + ' – ' + fmtShort(st.p75 * qty) : '—'}</td>
@@ -989,16 +1008,17 @@ function viewPresupuesto() {
   <div class="tiles">
     <div class="tile main"><div class="k">Total (mediana)</div><div class="v">${fmtN(tot)} €</div></div>
     <div class="tile"><div class="k">Banda P25 – P75</div><div class="v">${fmtShort(t25)} – ${fmtShort(t75)} €</div></div>
+    <div class="tile"><div class="k">Venta estimada (con baja)</div><div class="v">${ratio ? fmtN(tventa) + ' €' : '—'}</div></div>
     <div class="tile"><div class="k">Sin precio (n &lt; 3)</div><div class="v">${sin}</div></div>
   </div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto</th><th>Ud</th><th class="num">Cantidad</th><th class="num">Mediana €/ud</th><th class="num">n</th><th class="num">Importe</th><th class="num">P25 – P75</th><th></th></tr></thead>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto</th><th>Ud</th><th class="num">Cantidad</th><th class="num">Mediana €/ud</th><th class="num">Venta est. €/ud</th><th class="num">n</th><th class="num">Importe</th><th class="num">P25 – P75</th><th></th></tr></thead>
   <tbody>${trs}</tbody></table></div>
   <div class="pill-row" style="margin-top:12px">
     <button class="btn sm" data-act="csvp">Descargar presupuesto (CSV)</button>
     <button class="btn sm" data-act="vaciar">Vaciar</button>
     <a class="btn sm" href="#/buscar">Seguir añadiendo →</a>
   </div>
-  <p class="small muted">Mediana y cuantiles de las observaciones de proyecto (categoría E) del concepto con el año y la provincia elegidos arriba. Cambia la cantidad y el total se recalcula. Cada concepto enlaza a su ficha para ver sus observaciones con su documento original.</p>`;
+  <p class="small muted">La <b>venta estimada</b> aplica a la mediana el ratio adjudicación/presupuesto observado en PLACSP (${esc(bajaNota())}): es lo que viene a quedar tras la baja de la competencia, no un compromiso. Mediana y cuantiles de las observaciones de proyecto (categoría E) del concepto con el año y la provincia elegidos arriba. Cambia la cantidad y el total se recalcula. Cada concepto enlaza a su ficha para ver sus observaciones con su documento original.</p>`;
 }
 function wirePresupuesto() {
   const view = $('#view');
@@ -1010,11 +1030,12 @@ function wirePresupuesto() {
       return;
     }
     if (e.target.closest('[data-act="csvp"]')) {
-      const rows = [['concepto', 'codigo', 'unidad', 'cantidad', 'mediana_eur_ud', 'p25', 'p75', 'n_obs', 'expedientes', 'importe_mediana', 'importe_p25', 'importe_p75']];
+      const rt = bajaRatio();
+      const rows = [['concepto', 'codigo', 'unidad', 'cantidad', 'mediana_eur_ud', 'venta_estimada_eur_ud', 'p25', 'p75', 'n_obs', 'expedientes', 'importe_mediana', 'importe_venta_estimada', 'importe_p25', 'importe_p75']];
       for (const { it, qty, st } of cestaItems()) {
-        rows.push([it.name, it.code, it.unit, qty, st ? st.median : '', st ? st.p25 : '', st ? st.p75 : '',
+        rows.push([it.name, it.code, it.unit, qty, st ? st.median : '', st && rt ? st.median * rt : '', st ? st.p25 : '', st ? st.p75 : '',
           st ? st.n : 0, st && st.contracts != null ? st.contracts : '',
-          st ? st.median * qty : '', st ? st.p25 * qty : '', st ? st.p75 * qty : '']);
+          st ? st.median * qty : '', st && rt ? st.median * rt * qty : '', st ? st.p25 * qty : '', st ? st.p75 * qty : '']);
       }
       downloadCSV('inframetrics_presupuesto.csv', rows);
     }
@@ -1287,6 +1308,21 @@ function wireAgrupar(q) {
 }
 
 /* ------------------------------ EXPLORAR ------------------------------ */
+let _unitStats = null;
+function unitStats() {
+  if (_unitStats) return _unitStats;
+  const m = new Map();
+  for (const it of ITEMS) {
+    const u = it.unit || '';
+    let o = m.get(u);
+    if (!o) { o = { u, nItems: 0, nObs: 0, vals: [] }; m.set(u, o); }
+    o.nItems++;
+    for (const x of OBS[it.i]) { if (CATS[x[3]] !== 'E') continue; o.nObs++; o.vals.push(x[0]); }
+  }
+  _unitStats = [...m.values()].map((o) => ({ u: o.u, nItems: o.nItems, nObs: o.nObs, st: o.vals.length >= 3 ? statsOf(o.vals, null) : null }))
+    .sort((a, b) => b.nObs - a.nObs);
+  return _unitStats;
+}
 function viewExplorar() {
   const fams = [...AGG.famStats.entries()].map(([f, g]) => ({ f, ...g }))
     .sort((a, b) => a.f.localeCompare(b.f, 'es'));
@@ -1310,6 +1346,15 @@ function viewExplorar() {
   <div class="grid2">
     <div class="card"><h3>Observaciones por año</h3>${vbarsHTML(byYear, { labels: true })}</div>
     <div class="card"><h3>Unidades más frecuentes</h3>${hbarsHTML(byUnit)}</div>
+  </div>
+  <div class="card"><h3>Por unidad de medida</h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr>
+      <th>Unidad</th><th class="num">Conceptos</th><th class="num">Observaciones (E)</th><th class="num">Mediana</th><th class="num">P25 – P75</th>
+    </tr></thead><tbody>${unitStats().map((x) => `<tr><td><b>${esc(x.u || '(sin unidad)')}</b></td>
+      <td class="num">${fmtInt(x.nItems)}</td><td class="num">${fmtInt(x.nObs)}</td>
+      <td class="num">${x.st ? fmtN(x.st.median) : '—'}</td>
+      <td class="num">${x.st ? fmtN(x.st.p25) + ' – ' + fmtN(x.st.p75) : '—'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:6px">Unidades normalizadas del catálogo (${unitStats().length}): las variantes del BC3 (m², M2, m▓) se agrupan en la misma unidad. La mediana mezcla conceptos distintos dentro de la unidad: sirve para comparar el orden de magnitud, no como precio de un concepto concreto.</p>
   </div>`;
 }
 
@@ -1319,10 +1364,12 @@ function viewPersonal(q) {
   const roles = PERS.roles || [];
   const rn = Object.fromEntries(roles.map((r) => [r.id, r.name]));
   if (!roles.length) return '<div class="card"><p class="muted">Sin datos de mano de obra en este snapshot.</p></div>';
+  const CG = PERS.cargas || null;
   const escala = roles.map((r) => `<tr${r.id === 'otros' ? ' class="muted"' : ''}>
       <td><b>${esc(r.name)}</b></td>
       <td class="num"><b>${fmtN(r.med)}</b></td>
       <td class="num">${fmtN(r.p25)} – ${fmtN(r.p75)}</td>
+      <td class="num" title="precio básico × ${CG ? CG.factor_indefinido : ''} (cuota empresa SS 2026, contrato indefinido)"><b>${r.med_ss != null ? fmtN(r.med_ss) : '—'}</b></td>
       <td class="num">${fmtN(r.mn)} – ${fmtN(r.mx)}</td>
       <td class="num">${fmtInt(r.n)}</td>
       <td class="num">${fmtInt(r.docs)}</td></tr>`).join('');
@@ -1352,11 +1399,19 @@ function viewPersonal(q) {
     <span class="s">ordenado de peón a ingeniero, no por precio</span></div>
     <div class="card">
       <div class="tbl-wrap"><table class="tbl"><thead><tr>
-        <th>Categoría</th><th class="num">Mediana €/h</th><th class="num">P25 – P75</th><th class="num">Mín – Máx</th><th class="num">Líneas</th><th class="num">Documentos</th>
+        <th>Categoría</th><th class="num">Mediana €/h</th><th class="num">P25 – P75</th><th class="num">Con cuota empresa €/h</th><th class="num">Mín – Máx</th><th class="num">Líneas</th><th class="num">Documentos</th>
       </tr></thead><tbody>${escala}</tbody></table></div>
       <p class="note" style="margin-top:6px">Mediana del precio básico de mano de obra en €/h. «Cuadrilla» es el precio de un equipo completo (no comparable con una persona); «Sin clasificar» agrupa títulos no reconocidos (p. ej. «Medidas las horas trabajadas»).</p>
     </div>
   </div>
+  ${CG ? `<div class="card"><h3>Seguridad Social y pluses (cuota empresa ${CG.anio})</h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto (cuota a cargo de la empresa)</th><th class="num">% sobre base</th></tr></thead>
+    <tbody>${CG.conceptos.map((c) => `<tr${c[0].includes('temporal') ? ' class="muted"' : ''}><td>${esc(c[0])}</td><td class="num">${fmtN(c[1])} %</td></tr>`).join('')}
+      <tr><td><b>Total contrato indefinido</b> (lo usado en la columna «Con cuota empresa»)</td><td class="num"><b>${fmtN(CG.total_indefinido)} % → ×${fmtN(CG.factor_indefinido)}</b></td></tr>
+      <tr class="muted"><td>Total contrato temporal</td><td class="num">${fmtN(CG.total_temporal)} % → ×${fmtN(CG.factor_temporal)}</td></tr>
+    </tbody></table></div>
+    <p class="note" style="margin-top:6px"><b>Fuente:</b> ${esc(CG.fuente)}. <b>Pluses:</b> ${esc(CG.pluses)}. <b>Aviso:</b> ${esc(CG.aviso)} (cada composición BC3 puede traer su propio coeficiente).</p>
+  </div>` : ''}
   <div class="card"><h3>Mediana €/h por categoría</h3>${hbarsHTML(chart)}</div>
   <div class="card"><h3>Por gremio</h3>
     <div class="tbl-wrap"><table class="tbl"><thead><tr>

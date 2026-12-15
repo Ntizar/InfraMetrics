@@ -10,3 +10,5 @@ storage/
 .venv/
 node_modules/
 .pytest_cache/
+datos/inframetrics.db.gz
+datos/inframetrics.db
