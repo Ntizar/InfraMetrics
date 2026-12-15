@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuentes y metodología · InfraMetrics</title>
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+  <p class="nz-rotulo">Documentación</p>
+  <h1 class="nz-h1">Fuentes y metodología</h1>
+
+  <section class="nz-bloque im-bloque" style="margin-top:var(--nz-e-4)">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">1. Qué es un precio en InfraMetrics</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <p class="nz-p">Cada observación es un <strong>precio unitario</strong> de una partida, con su unidad, cantidad,
+        importe, fecha económica y procedencia documental. El sistema separa rigurosamente los tipos de precio y
+        nunca presenta una estimación como un precio observado:</p>
+      <table class="nz-tabla">
+        <thead><tr><th>Cat.</th><th>Significado</th><th>Cómo se obtiene</th></tr></thead>
+        <tbody>
+          <tr><td><span class="im-tag im-cat-A">A</span></td><td>Certificado o liquidado por unidad</td><td>Documento de certificación o liquidación con precio unitario por partida (pendiente de corpus).</td></tr>
+          <tr><td><span class="im-tag im-cat-B">B</span></td><td>Contractual u ofertado explícitamente</td><td>Precio unitario de la oferta adjudicataria o del contrato.</td></tr>
+          <tr><td><span class="im-tag im-cat-C">C</span></td><td>Reconstruido con coeficiente acreditado</td><td>Precio de proyecto × (adjudicación / licitación) cuando consta baja uniforme y alcance comparable.</td></tr>
+          <tr><td><span class="im-tag im-cat-D">D</span></td><td>Estimado por baja global no acreditada</td><td>Mismo cálculo pero etiquetado como estimación; no se mezcla con precios observados.</td></tr>
+          <tr><td><span class="im-tag im-cat-E">E</span></td><td>Precio de proyecto o referencia presupuestaria</td><td>Precio unitario del cuadro de precios del proyecto (BC3) antes de baja.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">2. Fuentes</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <p class="nz-p"><strong>PLACSP</strong> (Plataforma de Contratación del Sector Público). La sindicación ATOM
+        (<code>licitacionesPerfilesContratanteCompleto3.atom</code>) y los ZIP mensuales se usan como índice de
+        expedientes, lotes, adjudicatarios, importes y referencias documentales. Cuando el documento no está listado en
+        el ATOM, se consulta la ficha pública del expediente (<code>placsp_detalle</code>), de donde se obtienen los
+        enlaces reales (p. ej. «Presupuesto proyecto BC3»).</p>
+      <p class="nz-p">Solo se ingieren expedientes de obra (tipo de contrato «obras» o CPV de construcción) para mantener
+        el foco y el tamaño de la base. Los documentos se descargan respetando el servidor público, se guardan con su
+        SHA-256 y se extraen; tras la extracción el fichero binario se libera del disco (el documento sigue siendo
+        trazable y re-descargable).</p>
+      <p class="nz-p nz-p--suave">Licencia: reutilización de información pública (Ley 37/2007 / RD 1495/2011). Se
+        conservan autoría, enlaces oficiales y condiciones de cada perfil. No se redistribuyen documentos completos.</p>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">3. Pipeline</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <ol class="nz-pila" style="padding-left:1.2em;gap:var(--nz-e-2)">
+        <li class="nz-p" style="margin:0"><strong>Descubrimiento</strong>: ATOM / ZIP → contratos, lotes, adjudicaciones, documentos (SQLite con FTS5).</li>
+        <li class="nz-p" style="margin:0"><strong>Descarga</strong>: se detecta el formato real por magic bytes (BC3, ZIP, RAR, PDF), SHA-256, deduplicación.</li>
+        <li class="nz-p" style="margin:0"><strong>Extracción</strong>: parser BC3 propio (FIEBDC-3): conceptos, capítulos, precios, mediciones, fechas; evidencia con fragmento, registro y confianza.</li>
+        <li class="nz-p" style="margin:0"><strong>Normalización determinista</strong>: familia, subfamilia, atributos técnicos (HA-30, DN300/PN16, AC22/e=8…) y código canónico estable; ID permanente <code>IM-</code> + SHA-256.</li>
+        <li class="nz-p" style="margin:0"><strong>Reconstrucción económica</strong>: coeficiente = adjudicación comparable / licitación; solo con alcance homogéneo y sin cambios incompatibles.</li>
+        <li class="nz-p" style="margin:0"><strong>Estadística</strong>: mediana, cuantiles, media, desviación, IQR, n de observaciones y de proyectos independientes, por ámbito y categoría.</li>
+        <li class="nz-p" style="margin:0"><strong>Servicio</strong>: API REST (OpenAPI), servidor MCP (JSON-RPC sobre stdio) y esta web.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">4. Reglas y límites que se respetan</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <ul class="nz-pila" style="padding-left:1.1em;gap:var(--nz-e-2)">
+        <li class="nz-p" style="margin:0">No se confunde PEM con presupuesto base de licitación ni valor estimado; los porcentajes de gastos generales y beneficio industrial son los del expediente, no un 13 %/6 % fijo.</li>
+        <li class="nz-p" style="margin:0">No se convierte entre unidades (t, m³, m²) sin densidad o geometría acreditada.</li>
+        <li class="nz-p" style="margin:0">No se interpola territorio ni se publican desgloses con muestra insuficiente sin aviso.</li>
+        <li class="nz-p" style="margin:0">No se deduce el margen ni el coste interno de la empresa a partir del precio contractual.</li>
+        <li class="nz-p" style="margin:0">Los datos de un presupuesto privado subido al auditor no se guardan ni alimentan la base.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">5. Limitaciones conocidas (versión 0.1)</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <ul class="nz-pila" style="padding-left:1.1em;gap:var(--nz-e-2)">
+        <li class="nz-p" style="margin:0">La normalización es <strong>determinista v1</strong> (reglas y atributos). Aún no hay capa semántica ni revisión humana; algunas partidas caen en la familia «varios» y no deben usarse como referencia.</li>
+        <li class="nz-p" style="margin:0"><strong>Corpus inicial</strong>: expedientes de obra del archivo mensual de 2026 y del feed vigente. El histórico completo desde 2018 se incorpora por lotes.</li>
+        <li class="nz-p" style="margin:0">La <strong>baja</strong> se calcula como adjudicación/licitación solo cuando el alcance es comparable (sin lotes parciales ni cambios incompatibles); aun así se etiqueta como D (estimación) hasta disponer de oferta con precios unitarios o certificación.</li>
+        <li class="nz-p" style="margin:0">Todavía no se extraen certificaciones, modificados ni liquidaciones; las categorías A y B quedarán pobladas cuando se procese ese corpus.</li>
+        <li class="nz-p" style="margin:0">Los indicadores agregados (€/km, €/m², €/hab-eq) requieren denominadores de proyecto y no se publican sin evidencia.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">6. Seguridad y privacidad</h2></div>
+    <div class="nz-bloque__cuerpo">
+      <p class="nz-p">Los secretos viven en <code>.env</code> y nunca en el repositorio. Los documentos externos se tratan
+        como contenido no confiable: no se ejecuta su contenido ni se obedecen instrucciones incrustadas. El auditor no
+        persiste los ficheros subidos. Los logs no registran credenciales.</p>
+    </div>
+  </section>
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>IM.init("metodologia.html");</script>
+</body>
+</html>

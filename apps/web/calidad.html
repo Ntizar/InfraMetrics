@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calidad y cobertura · InfraMetrics</title>
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+  <p class="nz-rotulo">Estado real del sistema</p>
+  <h1 class="nz-h1">Calidad y cobertura de datos</h1>
+  <p class="nz-p">Lo que hay, lo que falta y con qué garantía. Los recuentos se leen en vivo de la base de datos.</p>
+  <div class="nz-kpis" id="kpis" style="margin:var(--nz-e-4) 0">
+    <div><span class="im-kpi-et">Cargando…</span><span class="im-kpi-v">—</span></div>
+  </div>
+
+  <section class="im-grid im-2">
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Evidencias por categoría</h2></div>
+      <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+        <table class="nz-tabla" id="tabla-cat"><thead><tr><th>Cat.</th><th>Definición</th><th>Tipo</th><th>Obs.</th><th>%</th></tr></thead><tbody></tbody></table>
+      </div>
+    </article>
+    <article class="nz-bloque">
+      <div class="nz-bloque__cab"><h2 class="nz-h3">Comprobaciones automáticas</h2></div>
+      <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+        <table class="nz-tabla" id="tabla-check"><thead><tr><th>Comprobación</th><th>Superadas</th><th>Total</th><th>Última vez</th></tr></thead><tbody></tbody></table>
+      </div>
+    </article>
+  </section>
+
+  <section class="nz-bloque im-bloque" style="margin-top:var(--nz-e-4)">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Cobertura por año</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-anios"><thead><tr><th>Año</th><th>Expedientes</th><th>Adjudicados</th><th>Obra</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Cobertura por provincia</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-prov"><thead><tr><th>Provincia</th><th>Expedientes</th><th>Obra</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Fuentes registradas</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-fuentes"><thead><tr><th>Fuente</th><th>Acceso</th><th>Estado</th><th>Último OK</th><th>Expedientes</th><th>Limitaciones</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>
+(async function () {
+  IM.init("calidad.html");
+  try {
+    const [h, q, cov, src] = await Promise.all([
+      IM.api("/api/v1/health"), IM.api("/api/v1/quality"), IM.api("/api/v1/coverage"), IM.api("/api/v1/sources"),
+    ]);
+    const c = h.counts || {};
+    document.getElementById("kpis").innerHTML = [
+      ["Expedientes", IM.num(c.contracts, 0)], ["Documentos", IM.num(c.documents, 0)],
+      ["Partidas extraídas", IM.num(c.raw_items, 0)], ["Observaciones", IM.num(c.price_observations, 0)],
+    ].map(([et, v]) => `<div><span class="im-kpi-et">${et}</span><span class="im-kpi-v">${v}</span></div>`).join("");
+    document.querySelector("#tabla-cat tbody").innerHTML = (q.observations_by_category || []).map((x) =>
+      `<tr><td>${IM.cat(x.evidence_category)}</td><td class="im-small">${IM.esc(IM.EV[x.evidence_category] || "")}</td>
+       <td class="im-small">${IM.esc(IM.tipo(x.price_type))}</td><td class="im-tabla-num">${IM.num(x.n, 0)}</td>
+       <td class="im-tabla-num">${IM.num(x.pct, 1)} %</td></tr>`).join("") ||
+      '<tr><td colspan="5" class="im-small">Sin observaciones.</td></tr>';
+    document.querySelector("#tabla-check tbody").innerHTML = (q.checks || []).map((x) =>
+      `<tr><td>${IM.esc(x.check_name)}</td><td class="im-tabla-num">${IM.num(x.passed, 0)}</td>
+       <td class="im-tabla-num">${IM.num(x.n, 0)}</td><td class="im-small">${IM.esc(x.last_run || "—")}</td></tr>`).join("") ||
+      '<tr><td colspan="4" class="im-small">Aún no se han ejecutado comprobaciones.</td></tr>';
+    document.querySelector("#tabla-anios tbody").innerHTML = (cov.by_year || []).map((y) =>
+      `<tr><td>${IM.esc(y.year)}</td><td class="im-tabla-num">${IM.num(y.n, 0)}</td>
+       <td class="im-tabla-num">${IM.num(y.awarded, 0)}</td><td class="im-tabla-num">${IM.num(y.construction, 0)}</td></tr>`).join("");
+    document.querySelector("#tabla-prov tbody").innerHTML = (cov.by_province || []).slice(0, 60).map((p) =>
+      `<tr><td>${IM.esc(p.province_name || "Sin localizar")}</td><td class="im-tabla-num">${IM.num(p.n, 0)}</td>
+       <td class="im-tabla-num">${IM.num(p.construction, 0)}</td></tr>`).join("");
+    const fuentes = Array.isArray(src) ? src : (src.data || []);
+    document.querySelector("#tabla-fuentes tbody").innerHTML = fuentes.map((s) =>
+      `<tr><td><a class="nz-enlace" href="${IM.esc(s.url)}" target="_blank" rel="noopener">${IM.esc(s.name)}</a></td>
+       <td class="im-small">${IM.esc(s.access_type || "—")}</td><td class="im-small">${IM.esc(s.status || "—")}</td>
+       <td class="im-small">${IM.esc(s.last_ok_at || "—")}</td><td class="im-tabla-num">${IM.num(s.n_contracts, 0)}</td>
+       <td class="im-small">${IM.esc(s.limitations || "—")}</td></tr>`).join("");
+  } catch (e) { IM.error(document.getElementById("kpis"), e); }
+})();
+</script>
+</body>
+</html>

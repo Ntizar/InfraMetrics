@@ -1,0 +1,9 @@
+{
+  "api_port": 8788,
+  "max_doc_bytes": 41943040,
+  "max_docs_per_contract": 14,
+  "min_obs_publish": 3,
+  "min_contracts_publish": 2,
+  "backfill_from": "2018-01",
+  "notes": "Los secretos NO van aquí: solo en .env del entorno o del usuario."
+}

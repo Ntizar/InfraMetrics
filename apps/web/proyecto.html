@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es" data-nz-marca="azul" data-nz-tema="dia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expediente · InfraMetrics</title>
+<link rel="stylesheet" href="vendor/aurora.css">
+<link rel="stylesheet" href="vendor/aurora-panel.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="nz">
+<header id="cab"></header>
+<main class="nz-contenedor im-main">
+  <p class="nz-rotulo"><a class="nz-enlace" href="proyectos.html">Expedientes</a> / detalle</p>
+  <h1 class="nz-h1" id="titulo">Cargando…</h1>
+  <p class="nz-p nz-p--suave" id="sub"></p>
+  <div id="aviso"></div>
+  <div class="nz-kpis" id="kpis" style="margin:var(--nz-e-4) 0">
+    <div><span class="im-kpi-et">Presupuesto licitación</span><span class="im-kpi-v">—</span></div>
+    <div><span class="im-kpi-et">Adjudicación</span><span class="im-kpi-v">—</span></div>
+    <div><span class="im-kpi-et">Baja</span><span class="im-kpi-v">—</span></div>
+    <div><span class="im-kpi-et">Documentos</span><span class="im-kpi-v">—</span></div>
+  </div>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Ficha del expediente</h2></div>
+    <div class="nz-bloque__cuerpo"><dl class="nz-pila" id="ficha" style="gap:var(--nz-e-2)"></dl></div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Adjudicaciones</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-adjud"><thead><tr><th>Lote</th><th>Adjudicatario</th><th>Importe</th><th>IVA incl.</th><th>Ofertas</th><th>Fecha</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Documentos del expediente</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-docs"><thead><tr><th>Tipo</th><th>Título</th><th>Formato</th><th>Estado</th><th>SHA-256</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section class="nz-bloque im-bloque">
+    <div class="nz-bloque__cab"><h2 class="nz-h3">Observaciones de precio extraídas</h2></div>
+    <div class="nz-bloque__cuerpo nz-bloque__cuerpo--suelto im-scroll">
+      <table class="nz-tabla" id="tabla-items"><thead><tr><th>Concepto normalizado</th><th>Ud.</th><th>Obs.</th><th>Ev.</th><th>Mediana</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+  <p class="im-small" style="margin-top:var(--nz-e-3)"><a class="nz-enlace" id="json" href="#" target="_blank" rel="noopener">JSON del expediente</a></p>
+</main>
+<footer id="pie"></footer>
+<script src="vendor/aurora.js"></script>
+<script src="app.js"></script>
+<script>
+(async function () {
+  IM.init("proyectos.html");
+  const id = IM.qp("id");
+  const aviso = document.getElementById("aviso");
+  if (!id) { IM.error(aviso, new Error("Falta el parámetro id")); return; }
+  document.getElementById("json").href = "/api/v1/contracts/" + encodeURIComponent(id);
+  try {
+    const d = await IM.api("/api/v1/contracts/" + encodeURIComponent(id));
+    const c = d.contract;
+    document.title = (c.folder_id || c.id) + " · InfraMetrics";
+    document.getElementById("titulo").textContent = c.title || c.folder_id;
+    document.getElementById("sub").textContent = (c.buyer_name || "") + (c.folder_id ? " · expediente " + c.folder_id : "");
+    const baja = c.award_coefficient != null ? (1 - c.award_coefficient) * 100 : null;
+    document.getElementById("kpis").innerHTML = [
+      ["Presupuesto licitación", IM.eur(c.budget_amount)],
+      ["Adjudicación", IM.eur(c.award_amount)],
+      ["Baja", baja == null ? "—" : IM.num(baja, 1) + " %"],
+      ["Documentos", IM.num((d.documents || []).length, 0)],
+    ].map(([et, v]) => `<div><span class="im-kpi-et">${et}</span><span class="im-kpi-v">${v}</span></div>`).join("");
+
+    const geo = (d.geography || []).map((g) => g.level + ":" + g.code).join(", ");
+    const filas = [
+      ["Expediente", c.folder_id], ["Estado", c.status], ["Tipo de contrato", c.contract_type],
+      ["Procedimiento", c.procedure_type], ["CPV principal", c.cpv_main], ["Órgano de contratación", c.buyer_name],
+      ["Provincia", geo || "—"], ["Publicado", IM.fecha(c.published_at)], ["URL oficial", c.url],
+    ];
+    document.getElementById("ficha").innerHTML = filas.map(([k, v]) =>
+      `<div class="nz-fila" style="gap:var(--nz-e-3)"><span class="im-kpi-et" style="min-width:170px">${IM.esc(k)}</span>
+       <span class="nz-p" style="margin:0">${k === "URL oficial" && v ? `<a class="nz-enlace" href="${IM.esc(v)}" target="_blank" rel="noopener">ficha PLACSP</a>` : IM.esc(v || "—")}</span></div>`).join("");
+
+    document.querySelector("#tabla-adjud tbody").innerHTML = (d.awards || []).map((a) =>
+      `<tr><td>${IM.esc(a.lot_number || "—")}</td><td>${IM.esc(a.winner_name || "—")}</td>
+       <td class="im-tabla-num">${IM.eur(a.amount)}</td><td class="im-tabla-num">${IM.eur(a.amount_with_vat)}</td>
+       <td class="im-tabla-num">${IM.num(a.tenders_received, 0)}</td><td class="im-no-wrap">${IM.fecha(a.award_date)}</td></tr>`).join("") ||
+      '<tr><td colspan="6" class="im-small">Sin adjudicación registrada.</td></tr>';
+
+    document.querySelector("#tabla-docs tbody").innerHTML = (d.documents || []).map((x) =>
+      `<tr><td class="im-small">${IM.esc(x.doc_type || "—")}</td>
+       <td><a class="nz-enlace" href="${IM.esc(x.url)}" target="_blank" rel="noopener">${IM.esc(x.title || x.url)}</a></td>
+       <td class="im-mono">${IM.esc(x.format || "—")}</td><td class="im-small">${IM.esc(x.status || "—")}</td>
+       <td class="im-mono">${x.sha256 ? IM.esc(x.sha256.slice(0, 12)) + "…" : "—"}</td></tr>`).join("") ||
+      '<tr><td colspan="5" class="im-small">Sin documentos listados.</td></tr>';
+
+    document.querySelector("#tabla-items tbody").innerHTML = (d.items || []).map((x) =>
+      `<tr><td><a class="nz-enlace" href="concepto.html?id=${encodeURIComponent(x.item_id || x.id)}">${IM.esc(x.name || x.item_name || x.code || "")}</a></td>
+       <td class="im-mono">${IM.esc(x.unit || "—")}</td><td class="im-tabla-num">${IM.num(x.n_obs, 0)}</td>
+       <td>${IM.cat(x.evidence_category)}</td><td class="im-tabla-num">${IM.eur(x.median)}</td></tr>`).join("") ||
+      '<tr><td colspan="5" class="im-small">Este expediente aún no tiene partidas normalizadas. Sus BC3 se descargan y extraen en los lotes nocturnos.</td></tr>';
+  } catch (e) { IM.error(aviso, e); }
+})();
+</script>
+</body>
+</html>

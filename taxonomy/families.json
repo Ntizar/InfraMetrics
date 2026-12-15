@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "updated": "2026-12-14",
+  "units": {
+    "m3": ["m3", "m³", "m.3", "m3 ", "metro cubico", "metros cubicos"],
+    "m2": ["m2", "m²", "m.2", "metro cuadrado", "metros cuadrados"],
+    "m": ["m", "ml", "m.l", "m.l.", "metro lineal", "metros lineales", "metro"],
+    "ud": ["ud", "uds", "u", "unidad", "unidades", "unid"],
+    "t": ["t", "tn", "tonelada", "toneladas", "tm"],
+    "kg": ["kg", "kilogramo", "kilogramos"],
+    "l": ["l", "litro", "litros"],
+    "pa": ["pa", "partida alzada", "p.a."],
+    "h": ["h", "hora", "horas"],
+    "j": ["j", "jornal", "jornales"],
+    "%": ["%"],
+    "km": ["km", "kilometro", "kilometros"],
+    "m3km": ["m3.km", "m3-km"],
+    "m2dia": ["m2/dia"],
+    "dia": ["dia"],
+    "mes": ["mes"],
+    "gl": ["gl", "global"],
+    "sem": ["sem", "semana"]
+  },
+  "families": [
+    {
+      "id": "mezclas_bituminosas",
+      "name": "Mezclas bituminosas y riegos",
+      "sector": "carreteras",
+      "keywords": ["bituminosa", "bituminoso", "aglomerado", "asfalto", "ac16", "ac 16", "ac22", "ac 22", "ac11", "ac 11", "bbtm", "masilla bituminosa", "riego de imprimacion", "riego de adhesion", "riego de adherencia", "emulsion bituminosa", "emulsion asfaltica", "mezcla discontinua", "pavimento de aglomerado", "pavimento asfaltico", "betun asfaltico"],
+      "subfamilies": [
+        {"id": "aglomerado", "keywords": ["aglomerado", "ac16", "ac 16", "ac22", "ac 22", "ac11", "ac 11", "ac 25", "ac25"]},
+        {"id": "discontinua", "keywords": ["bbtm", "masilla", "discontinua"]},
+        {"id": "riego", "keywords": ["riego", "emulsion"]}
+      ]
+    },
+    {
+      "id": "firmes",
+      "name": "Firmes y pavimentos granulares",
+      "sector": "carreteras",
+      "keywords": ["zahorra", "subbase", "base granular", "suelo cemento", "suelo-cemento", "grava cemento", "grava-cemento", "firme", "pavimento de hormigon", "pavimento de adoquin", "adoquin", "encachado", "escorredizo", "capa de rodadura", "capa granular", "material granular", "todo uno"],
+      "subfamilies": [
+        {"id": "zahorra", "keywords": ["zahorra"]},
+        {"id": "suelo_cemento", "keywords": ["suelo cemento", "suelo-cemento", "grava cemento", "grava-cemento"]},
+        {"id": "hormigon", "keywords": ["pavimento de hormigon"]},
+        {"id": "adoquin", "keywords": ["adoquin"]}
+      ]
+    },
+    {
+      "id": "tuberias",
+      "name": "Tuberías y conducciones",
+      "sector": "agua",
+      "keywords": ["tuberia", "tubo", "conduccion", "pead", "polietileno", "fundicion ductil", "tubo de fundicion", "pvc", "policloruro", "fibrocemento", "hormigon armado diametro", "colector", "tubo de hormigon", "multitubo", "macizo"],
+      "subfamilies": [
+        {"id": "fundicion", "keywords": ["fundicion"]},
+        {"id": "polietileno", "keywords": ["pead", "polietileno", "pe 100", "pe100", "pe-100"]},
+        {"id": "pvc", "keywords": ["pvc", "policloruro"]},
+        {"id": "hormigon", "keywords": ["tubo de hormigon", "tuberia de hormigon", "hormigon armado diametro", "hormigon vibroprensado"]},
+        {"id": "acero", "keywords": ["tuberia de acero", "tubo de acero"]},
+        {"id": "fibrocemento", "keywords": ["fibrocemento"]}
+      ]
+    },
+    {
+      "id": "valvulas",
+      "name": "Válvulas y elementos de corte",
+      "sector": "agua",
+      "keywords": ["valvula", "compuerta", "mariposa", "clapeta", "grifo", "hidrante", "ventosa", "boca de riego", "arquetas de registro"],
+      "subfamilies": [
+        {"id": "compuerta", "keywords": ["compuerta"]},
+        {"id": "mariposa", "keywords": ["mariposa"]},
+        {"id": "hidrante", "keywords": ["hidrante", "boca de riego"]},
+        {"id": "ventosa", "keywords": ["ventosa"]}
+      ]
+    },
+    {
+      "id": "bombas",
+      "name": "Bombas y equipos de impulsión",
+      "sector": "agua",
+      "keywords": ["bomba", "electrobomba", "grupo de presion", "grupo de bombeo", "equipo de bombeo", "motor sumergible"],
+      "subfamilies": [{"id": "electrobomba", "keywords": ["electrobomba", "bomba"]}]
+    },
+    {
+      "id": "drenaje",
+      "name": "Drenaje y saneamiento",
+      "sector": "agua",
+      "keywords": ["drenaje", "rejilla", "sumidero", "alcantarilla", "canal", "cuneta", "imbornal", "colector", "pozo de registro", "pozo de resalto", "arqueta", "dren frances", "geodren", "tubo dren"],
+      "subfamilies": [
+        {"id": "arqueta", "keywords": ["arqueta", "pozo de registro", "pozo de resalto"]},
+        {"id": "sumidero", "keywords": ["sumidero", "imbornal", "rejilla"]},
+        {"id": "canal", "keywords": ["canal", "cuneta"]}
+      ]
+    },
+    {
+      "id": "hormigones",
+      "name": "Hormigones",
+      "sector": "estructuras",
+      "keywords": ["hormigon", "hormigonado", "ha-", "ha ", "hm-", "hm ", "gunita", "gunitado", "mortero de reparacion", "microhormigon", "hormigon ligero", "hormigon drenante", "hormigon en masa"],
+      "subfamilies": [
+        {"id": "armado", "keywords": ["ha-", "ha ", "armado"]},
+        {"id": "masa", "keywords": ["hm-", "hm ", "en masa", "hormigon de limpieza"]},
+        {"id": "gunitado", "keywords": ["gunita", "gunitado"]}
+      ]
+    },
+    {
+      "id": "aceros",
+      "name": "Aceros y armaduras",
+      "sector": "estructuras",
+      "keywords": ["acero", "armadura", "ferralla", "b500", "b 500", "b400", "corrugado", "perfil laminado", "chapa de acero", "estructura metalica", "malla electrosoldada", "acero inoxidable", "barra de acero", "celosia"],
+      "subfamilies": [
+        {"id": "armadura", "keywords": ["armadura", "ferralla", "b500", "b 500", "corrugado", "malla electrosoldada"]},
+        {"id": "estructural", "keywords": ["perfil laminado", "estructura metalica", "viga", "celosia", "pilar metalico"]},
+        {"id": "inoxidable", "keywords": ["inoxidable"]}
+      ]
+    },
+    {
+      "id": "encofrados",
+      "name": "Encofrados",
+      "sector": "estructuras",
+      "keywords": ["encofrado", "encofrar", "molde", "cimbrado", "apeo"],
+      "subfamilies": [
+        {"id": "muros", "keywords": ["muro", "pantalla"]},
+        {"id": "pilares", "keywords": ["pilar", "pilares"]},
+        {"id": "forjados", "keywords": ["forjado", "losa", "viga"]},
+        {"id": "zapatas", "keywords": ["zapata", "zapatas", "encepado"]}
+      ]
+    },
+    {
+      "id": "cimentaciones",
+      "name": "Cimentaciones y geotecnia",
+      "sector": "estructuras",
+      "keywords": ["zapata", "encepado", "pilote", "micropilote", "muro pantalla", "riostra", "losa de cimentacion", "geotextil", "anclaje", "inyeccion", "jet grouting", "pantalla de pilotes", "cabeza de pilote"],
+      "subfamilies": [
+        {"id": "pilotes", "keywords": ["pilote", "micropilote"]},
+        {"id": "zapatas", "keywords": ["zapata", "encepado", "riostra"]},
+        {"id": "geosinteticos", "keywords": ["geotextil", "geomalla", "geodren"]},
+        {"id": "anclajes", "keywords": ["anclaje", "inyeccion", "jet grouting"]}
+      ]
+    },
+    {
+      "id": "demoliciones",
+      "name": "Demoliciones y desmontajes",
+      "sector": "conservacion",
+      "keywords": ["demolicion", "derribo", "desmontaje", "desmonte de", "levantado de", "picado de", "retirada de", "demoler"],
+      "subfamilies": [
+        {"id": "edificacion", "keywords": ["fabrica", "ladrillo", "hormigon", "forjado", "muro"]},
+        {"id": "instalaciones", "keywords": ["instalacion", "electric", "fontaneria", "saneamiento"]}
+      ]
+    },
+    {
+      "id": "excavaciones",
+      "name": "Excavaciones y movimiento de tierras",
+      "sector": "movimiento_de_tierras",
+      "keywords": ["excavacion", "excavado", "desmonte", "vaciado", "zanja", "zanjeo", "rebaje", "pozo", "poceria", "movimiento de tierras", "cajeo", "trazado", "excavacion en"],
+      "subfamilies": [
+        {"id": "roca", "keywords": ["roca"]},
+        {"id": "tierra", "keywords": ["tierra", "todo terreno", "tierras"]},
+        {"id": "zanja", "keywords": ["zanja", "zanjeo"]},
+        {"id": "desmonte", "keywords": ["desmonte"]},
+        {"id": "vaciado", "keywords": ["vaciado"]},
+        {"id": "pozo", "keywords": ["pozo", "poceria"]}
+      ]
+    },
+    {
+      "id": "terraplenes_rellenos",
+      "name": "Terraplenes, rellenos y residuos de obra",
+      "sector": "movimiento_de_tierras",
+      "keywords": ["terraplen", "pedraplen", "relleno", "rellenos", "canon de vertido", "vertedero", "transporte de tierras", "transporte a vertedero", "compactacion de tierras", "capas de firme", "esponjamiento"],
+      "subfamilies": [
+        {"id": "terraplen", "keywords": ["terraplen", "pedraplen"]},
+        {"id": "relleno", "keywords": ["relleno"]},
+        {"id": "vertido", "keywords": ["canon de vertido", "vertedero", "transporte"]}
+      ]
+    },
+    {
+      "id": "instalaciones_electricas",
+      "name": "Instalaciones eléctricas y alumbrado",
+      "sector": "energia",
+      "keywords": ["cable", "conductor", "luminaria", "alumbrado", "farola", "poste", "cuadro electrico", "centro de transformacion", "bandeja", "tubo electrico", "canalizacion electrica", "puesta a tierra", "linea electrica", "electrica", "electrico", "led", "subestacion", "transformador", "celda prefabricada"],
+      "subfamilies": [
+        {"id": "alumbrado", "keywords": ["luminaria", "alumbrado", "farola", "led"]},
+        {"id": "canalizaciones", "keywords": ["bandeja", "tubo electrico", "canalizacion", "cable", "conductor"]},
+        {"id": "centros_transformacion", "keywords": ["centro de transformacion", "transformador", "subestacion", "celda"]},
+        {"id": "cuadros", "keywords": ["cuadro electrico", "cuadro de maniobra", "armario electrico"]}
+      ]
+    },
+    {
+      "id": "instalaciones_electromecanicas",
+      "name": "Equipos electromecánicos",
+      "sector": "agua",
+      "keywords": ["equipo electromecanico", "compuerta mecanica", "reja", "tornillo de arquimedes", "variador", "motor electrico", "agitador", "soplante", "centrifuga", "desarenador", "peineta", "limpiarrejas", "puente grua", "polipasto"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
+      "id": "senalizacion",
+      "name": "Señalización, balizamiento y seguridad vial",
+      "sector": "carreteras",
+      "keywords": ["senal", "senales", "balizamiento", "marca vial", "marcas viales", "pintura de", "panel direccional", "barrera de seguridad", "bionda", "barandilla", "baliza", "hito", "captafaros", "reductor de velocidad", "banda sonora", "senalizacion", "marca longitudinal", "flecha"],
+      "subfamilies": [
+        {"id": "vertical", "keywords": ["senal", "panel", "baliza", "hito"]},
+        {"id": "horizontal", "keywords": ["marca vial", "marcas viales", "pintura", "banda sonora"]},
+        {"id": "barreras", "keywords": ["barrera", "bionda", "barandilla", "quitamiedos"]}
+      ]
+    },
+    {
+      "id": "impermeabilizacion",
+      "name": "Impermeabilización y aislamiento",
+      "sector": "edificacion",
+      "keywords": ["impermeabilizacion", "lamina", "membrana", "betun", "aislamiento", "lana mineral", "poliestireno", "xps", "eps", "poliuretano", "geotextil antipunzonante", "impermeabilizante"],
+      "subfamilies": [
+        {"id": "impermeabilizacion", "keywords": ["impermeabilizacion", "lamina", "membrana", "betun"]},
+        {"id": "aislamiento", "keywords": ["aislamiento", "lana", "poliestireno", "xps", "poliuretano"]}
+      ]
+    },
+    {
+      "id": "albanileria",
+      "name": "Albañilería y acabados",
+      "sector": "edificacion",
+      "keywords": ["albanileria", "ladrillo", "tabique", "enfoscado", "revoco", "solado", "falso techo", "trasdosado", "pintura", "esmalte", "mortero de cemento", "placas de yeso", "yeso laminado", "azulejo", "revestimiento", "pavimento interior", "zocalo", "guarnecidos"],
+      "subfamilies": [
+        {"id": "ladrillo", "keywords": ["ladrillo", "tabique"]},
+        {"id": "revestimientos", "keywords": ["enfoscado", "revoco", "solado", "azulejo", "falso techo", "trasdosado", "yeso"]},
+        {"id": "pintura", "keywords": ["pintura", "esmalte"]}
+      ]
+    },
+    {
+      "id": "carpinterias",
+      "name": "Carpinterías, cerrajería y vidrio",
+      "sector": "edificacion",
+      "keywords": ["carpinteria", "puerta", "ventana", "cerrajeria", "vidrio", "acristalamiento", "persiana", "barandilla metalica", "rejilla de ventilacion", "trampilla"],
+      "subfamilies": [
+        {"id": "madera", "keywords": ["madera"]},
+        {"id": "metalica", "keywords": ["metalica", "acero", "aluminio"]},
+        {"id": "vidrio", "keywords": ["vidrio", "acristalamiento"]}
+      ]
+    },
+    {
+      "id": "cubiertas",
+      "name": "Cubiertas",
+      "sector": "edificacion",
+      "keywords": ["cubierta", "tejado", "teja", "panel sandwich", "chapa grecada", "cubierta de zinc", "cubierta vegetal"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
+      "id": "ferrocarril",
+      "name": "Superestructura ferroviaria",
+      "sector": "ferrocarril",
+      "keywords": ["balasto", "traviesa", "carril", "via ferrea", "via en", "aparato de via", "desvio", "catenaria", "electrificacion", "manta elastica", "suela de hormigon", "placa de asiento"],
+      "subfamilies": [
+        {"id": "via", "keywords": ["balasto", "traviesa", "carril", "via"]},
+        {"id": "electrificacion", "keywords": ["catenaria", "electrificacion"]}
+      ]
+    },
+    {
+      "id": "tuneles",
+      "name": "Túneles y obras subterráneas",
+      "sector": "tuneles",
+      "keywords": ["tunel", "tuneladora", "sostenimiento", "cerchas", "bulones", "hormigon proyectado", "sistema de sostenimiento", "avance"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
+      "id": "estructuras",
+      "name": "Estructuras, puentes y viaductos",
+      "sector": "estructuras",
+      "keywords": ["tablero", "viaducto", "pasarela", "junta de dilatacion", "apoyo elastomerico", "estribo", "pila", "dintel", "forjado", "viga", "celosia", "arco", "pila de hormigon", "estructura de hormigon", "prefabricado"],
+      "subfamilies": [
+        {"id": "puentes", "keywords": ["tablero", "viaducto", "pasarela", "junta de dilatacion", "apoyo elastomerico"]},
+        {"id": "edificacion", "keywords": ["forjado", "viga", "dintel", "pilar"]}
+      ]
+    },
+    {
+      "id": "restauracion",
+      "name": "Restauración y rehabilitación",
+      "sector": "edificacion",
+      "keywords": ["restauracion", "rehabilitacion", "consolidacion", "limpieza de fabrica", "rejuntado", "cosido", "injection de grietas"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
+      "id": "jardineria",
+      "name": "Jardinería y obra ambiental",
+      "sector": "medio_ambiente",
+      "keywords": ["jardineria", "plantacion", "arbolado", "siembra", "hidrosiembra", "tierra vegetal", "riego de jardin", "poda", "arbusto", "especie vegetal"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
+      "id": "seguridad_salud",
+      "name": "Seguridad y salud",
+      "sector": "seguridad",
+      "keywords": ["chaleco reflectante", "casco de seguridad", "casco homologado", "botiquin", "mascarilla", "guantes", "gafas", "gafa de", "tapones protectores", "protector auditivo", "auricular protector", "arnes", "cinturon", "delantal", "calzado de seguridad", "bota de seguridad", "mono de trabajo", "linea de vida", "extintor", "camilla", "reconocimiento medico", "formacion en seguridad", "equipo de proteccion", "protecciones colectivas", "red de seguridad", "barandilla de seguridad", "caseta de obra", "taquilla", "ducha de obra", "aseo de obra", "senalizacion de seguridad", "cinta de balizamiento"],
+      "subfamilies": [
+        {"id": "epis", "keywords": ["guantes", "mascarilla", "casco", "gafas", "gafa", "arnes", "chaleco", "tapones", "auricular", "botiquin", "delantal", "cinturon", "calzado", "bota", "mono de trabajo", "protector auditivo"]},
+        {"id": "instalaciones_obra", "keywords": ["caseta de obra", "taquilla", "ducha", "aseo", "extintor", "camilla"]},
+        {"id": "protecciones", "keywords": ["barandilla", "red de seguridad", "linea de vida", "protecciones colectivas", "andamio"]},
+        {"id": "formacion", "keywords": ["formacion", "reconocimiento medico"]}
+      ]
+    },
+    {
+      "id": "medio_ambiente",
+      "name": "Medio ambiente y arqueología",
+      "sector": "ambiental",
+      "keywords": ["impacto ambiental", "estudio ambiental", "seguimiento ambiental", "tecnico ambiental", "medioambiental", "medio ambiente", "biodiversidad", "arqueolog", "prospeccion arqueolog", "hidrosiembra", "restauracion ambiental", "gestion de residuos", "transporte de residuos", "residuos", "pva", "fauna", "flora", "medidas correctoras", "medidas compensatorias", "estudio acustico"],
+      "subfamilies": [
+        {"id": "arqueologia", "keywords": ["arqueolog", "prospeccion arqueolog"]},
+        {"id": "residuos", "keywords": ["residuos"]},
+        {"id": "seguimiento", "keywords": ["ambiental", "biodiversidad", "pva", "fauna", "flora", "acustico"]},
+        {"id": "restauracion", "keywords": ["hidrosiembra", "restauracion"]}
+      ]
+    },
+    {
+      "id": "mano_de_obra",
+      "name": "Mano de obra y medios auxiliares",
+      "sector": "general",
+      "keywords": ["tecnico especialista", "tecnico de", "tecnico titulado", "tecnico superior", "peon", "oficial de primera", "oficial 1", "cuadrilla", "encargado", "capataz", "topografo", "ayudante", "operario"],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    },
+    {
+      "id": "varios",
+      "name": "Otros conceptos",
+      "sector": "varios",
+      "keywords": [],
+      "subfamilies": [{"id": "general", "keywords": []}]
+    }
+  ]
+}
