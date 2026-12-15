@@ -37,6 +37,18 @@ let DOCS = [];         // [title, url, format] — documento original de la obse
 let OBSV = { idx: -1, sort: 'price', dir: 'desc', limit: 100 };
 let ITEM_NE = [];      // nº de observaciones de categoría E por concepto
 let COMP = null;       // composición típica (BC3 ~D) por concepto: {idx: [nModal, nDocs, [[desc,ud,precio,factor,rend,tipo]...]]}
+let PERS = null;       // precio de hora de personal (personal.json)
+let _persPid = null;
+function cargarPersonal() {
+  if (_persPid) return _persPid;
+  const v = encodeURIComponent((D.generado || '').slice(0, 13));
+  _persPid = fetch('personal.json?v=' + v).then((r) => r.ok ? r.json() : null).then((j) => {
+    PERS = j || { roles: [], titulos: [], gremios: [] };
+    const h = parseHash();
+    if ((h.parts[0] || '') === 'personal') render();
+  }).catch(() => { PERS = { roles: [], titulos: [], gremios: [] }; });
+  return _persPid;
+}
 let _compPid = null;
 function cargarComposiciones() {
   if (_compPid) return _compPid;
@@ -138,6 +150,8 @@ function prep() {
   DOCS = D.documentos || [];
   COMP = null;            // se carga bajo demanda: composiciones.json (solo al abrir fichas)
   cargarComposiciones();
+  PERS = null;            // ídem: personal.json (precio de hora de personal)
+  cargarPersonal();
 
   const nObsC = new Array(D.contratos.length).fill(0);
   for (const o of D.obs) nObsC[o[5]]++;
@@ -297,6 +311,7 @@ const NAV = [
   ['buscar', 'Buscar', '⌕'],
   ['stats', 'Estadísticas', '▥'],
   ['comparar', 'Comparar', '⇄'],
+  ['personal', 'Personal', '⚒'],
   ['agrupar', 'Agrupar', '⊞'],
   ['presupuesto', 'Presupuesto', '€'],
   ['explorar', 'Explorar', '◎'],
@@ -306,6 +321,7 @@ const NAV = [
 const TITLES = {
   resumen: 'Resumen', buscar: 'Buscar conceptos', stats: 'Estadísticas del concepto',
   comparar: 'Comparar conceptos', agrupar: 'Constructor de estadísticas', presupuesto: 'Presupuesto',
+  personal: 'Precio de la hora de personal',
   explorar: 'Explorar el catálogo', proyectos: 'Expedientes con precios', metodologia: 'Metodología',
 };
 
@@ -348,6 +364,7 @@ function render() {
     else if (sec === 'buscar') html = viewBuscar(q, parts);
     else if (sec === 'stats') html = viewStats(q, parts);
     else if (sec === 'presupuesto') html = viewPresupuesto(q, parts);
+    else if (sec === 'personal') html = viewPersonal(q, parts);
     else if (sec === 'comparar') html = viewComparar(q, parts);
     else if (sec === 'agrupar') html = viewAgrupar(q, parts);
     else if (sec === 'explorar') html = viewExplorar(q, parts);
@@ -407,7 +424,8 @@ function viewResumen() {
   let n3 = 0;
   for (const it of ITEMS) { const s = itemStats(it.i, 'E'); if (s && s.n >= 3) n3++; }
   const byYear = AGG.byYear.filter((x) => x.k >= 2000 && x.k <= 2026).map((x) => ({ l: String(x.k), v: x.v }));
-  const fams = AGG.byFam.slice(0, 10).map((x) => ({ l: x.k, v: x.v, f: fmtInt }));
+  const fams = [...AGG.byFam].sort((a, b) => String(a.k).localeCompare(String(b.k), 'es'))
+    .map((x) => ({ l: x.k, v: x.v, f: fmtInt }));
   const provs = AGG.byProv.slice(0, 10).map((x) => ({ l: D.provincias[x.k][1], v: x.v, f: fmtInt }));
   const k = (kk, vv, ss, cls) => `<div class="kpi ${cls || ''}"><div class="k">${kk}</div><div class="v">${vv}</div><div class="s">${ss || ''}</div></div>`;
   return `
@@ -430,7 +448,7 @@ function viewResumen() {
 
   <div class="grid2">
     <div class="card"><h3>Observaciones por año</h3>${vbarsHTML(byYear, { labels: false })}</div>
-    <div class="card"><h3>Familias con más observaciones</h3>${hbarsHTML(fams)}</div>
+    <div class="card"><h3>Observaciones por familia</h3>${hbarsHTML(fams)}</div>
   </div>
   <div class="grid2">
     <div class="card"><h3>Provincias · nº observaciones</h3>${hbarsHTML(provs)}</div>
@@ -513,7 +531,7 @@ function viewBuscar(q) {
     minn: +(q.minn || 0), cat: q.cat || 'E', spec: q.spec || '',
     sort: q.sort || 'rel', dir: q.dir || 'desc', limit: 100,
   };
-  const famOpts = '<option value="">Todas</option>' + D.familias.map((f) => `<option value="${esc(f)}" ${f === SQ.fam ? 'selected' : ''}>${esc(f)}</option>`).join('');
+  const famOpts = '<option value="">Todas</option>' + D.familias.slice().sort((a, b) => a.localeCompare(b, 'es')).map((f) => `<option value="${esc(f)}" ${f === SQ.fam ? 'selected' : ''}>${esc(f)}</option>`).join('');
   const unitOpts = '<option value="">Todas</option>' + D.unidades.filter(Boolean).map((u) => `<option value="${esc(u)}" ${u === SQ.unit ? 'selected' : ''}>${esc(u)}</option>`).join('');
   const minOpts = [0, 3, 10, 30, 100, 300].map((n) => `<option value="${n}" ${n === SQ.minn ? 'selected' : ''}>${n === 0 ? 'cualquiera' : '≥ ' + n}</option>`).join('');
   const catOpts = `<option value="E" ${SQ.cat === 'E' ? 'selected' : ''}>E (proyecto)</option>
@@ -1179,6 +1197,7 @@ function agruparCompute(q) {
   for (const [k, g] of groups) out.push({ k, label: g.label, st: statsOf(g.vals, g.cs.size) });
   const mv = (st) => met === 'n' ? st.n : st[met];
   out.sort((a, b) => (mv(b.st) || 0) - (mv(a.st) || 0));
+  if (dim === 'familia') out.sort((a, b) => String(a.label).localeCompare(String(b.label), 'es'));
   return out;
 }
 
@@ -1190,7 +1209,7 @@ function viewAgrupar(q) {
   AG = { dim, met, q };
   const dimOpts = DIMS.map(([k, l]) => `<option value="${k}" ${k === dim ? 'selected' : ''}>${l}</option>`).join('');
   const metOpts = METS.map(([k, l]) => `<option value="${k}" ${k === met ? 'selected' : ''}>${l}</option>`).join('');
-  const famOpts = '<option value="">Todas</option>' + D.familias.map((x) => `<option value="${esc(x)}" ${x === fam ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const famOpts = '<option value="">Todas</option>' + D.familias.slice().sort((a, b) => a.localeCompare(b, 'es')).map((x) => `<option value="${esc(x)}" ${x === fam ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const unitOpts = '<option value="">Todas</option>' + D.unidades.filter(Boolean).map((x) => `<option value="${esc(x)}" ${x === unit ? 'selected' : ''}>${esc(x)}</option>`).join('');
 
   const rows = agruparCompute(q);
@@ -1269,7 +1288,8 @@ function wireAgrupar(q) {
 
 /* ------------------------------ EXPLORAR ------------------------------ */
 function viewExplorar() {
-  const fams = [...AGG.famStats.entries()].map(([f, g]) => ({ f, ...g })).sort((a, b) => b.nObs - a.nObs);
+  const fams = [...AGG.famStats.entries()].map(([f, g]) => ({ f, ...g }))
+    .sort((a, b) => a.f.localeCompare(b.f, 'es'));
   const rows = fams.map((x) => `<tr class="click" data-fam="${esc(x.f)}">
     <td><span class="tag">${esc(x.f)}</span></td>
     <td class="num">${fmtInt(x.nItems)}</td>
@@ -1290,6 +1310,64 @@ function viewExplorar() {
   <div class="grid2">
     <div class="card"><h3>Observaciones por año</h3>${vbarsHTML(byYear, { labels: true })}</div>
     <div class="card"><h3>Unidades más frecuentes</h3>${hbarsHTML(byUnit)}</div>
+  </div>`;
+}
+
+/* ------------------------------ PERSONAL (mano de obra) ------------------------------ */
+function viewPersonal(q) {
+  if (!PERS) return '<div class="card"><p class="muted">Cargando precios de personal…</p></div>';
+  const roles = PERS.roles || [];
+  const rn = Object.fromEntries(roles.map((r) => [r.id, r.name]));
+  if (!roles.length) return '<div class="card"><p class="muted">Sin datos de mano de obra en este snapshot.</p></div>';
+  const escala = roles.map((r) => `<tr${r.id === 'otros' ? ' class="muted"' : ''}>
+      <td><b>${esc(r.name)}</b></td>
+      <td class="num"><b>${fmtN(r.med)}</b></td>
+      <td class="num">${fmtN(r.p25)} – ${fmtN(r.p75)}</td>
+      <td class="num">${fmtN(r.mn)} – ${fmtN(r.mx)}</td>
+      <td class="num">${fmtInt(r.n)}</td>
+      <td class="num">${fmtInt(r.docs)}</td></tr>`).join('');
+  const chart = roles.filter((r) => r.id !== 'otros').map((r) => ({
+    l: r.name, v: r.med, f: (x) => fmtN(x) + ' €/h',
+    t: r.name + ': mediana ' + fmtN(r.med) + ' €/h · P25–P75 ' + fmtN(r.p25) + '–' + fmtN(r.p75) + ' · n=' + r.n + ' · ' + r.docs + ' docs',
+  }));
+  const gres = (PERS.gremios || []).map((g) => `<tr><td>${esc(g.name)}</td><td class="num"><b>${fmtN(g.med)}</b></td><td class="num">${fmtN(g.p25)} – ${fmtN(g.p75)}</td><td class="num">${fmtInt(g.n)}</td></tr>`).join('');
+  const tits = (PERS.titulos || []).slice(0, 150).map((t) => `<tr>
+      <td>${esc(t[0])}</td>
+      <td class="small">${esc(rn[t[1]] || t[1] || '—')}</td>
+      <td class="small">${esc(t[2] || '—')}</td>
+      <td class="num"><b>${fmtN(t[4])}</b></td>
+      <td class="num">${fmtN(t[5])} – ${fmtN(t[6])}</td>
+      <td class="num">${fmtInt(t[3])}</td></tr>`).join('');
+  const nTit = (PERS.titulos || []).length;
+  return `
+  <div class="card">
+    <h2 style="margin:0 0 4px">Precio de la hora de personal</h2>
+    <p class="lead" style="margin:0">${fmtInt(PERS.n_lineas)} líneas de mano de obra de ${fmtInt(PERS.n_docs)} presupuestos BC3
+      · años ${esc(PERS.anio_min || '')}–${esc(PERS.anio_max || '')} · precio básico €/h (sin Seguridad Social ni pluses)</p>
+    <p class="small muted" style="margin:8px 0 0">La categoría sale del texto del concepto BC3 («OFICIAL 1ª FONTANERO»,
+      «PEON ORDINARIO»…). Se conserva el título exacto en la tabla de detalle y en el
+      <a href="https://github.com/Ntizar/InfraMetrics/blob/main/datos/mano_de_obra.csv" target="_blank" rel="noopener">CSV de mano de obra →</a></p>
+  </div>
+  <div class="sec"><div class="h"><h3>Escalafón: mediana €/h por categoría (peón → ingeniero)</h3>
+    <span class="s">ordenado de peón a ingeniero, no por precio</span></div>
+    <div class="card">
+      <div class="tbl-wrap"><table class="tbl"><thead><tr>
+        <th>Categoría</th><th class="num">Mediana €/h</th><th class="num">P25 – P75</th><th class="num">Mín – Máx</th><th class="num">Líneas</th><th class="num">Documentos</th>
+      </tr></thead><tbody>${escala}</tbody></table></div>
+      <p class="note" style="margin-top:6px">Mediana del precio básico de mano de obra en €/h. «Cuadrilla» es el precio de un equipo completo (no comparable con una persona); «Sin clasificar» agrupa títulos no reconocidos (p. ej. «Medidas las horas trabajadas»).</p>
+    </div>
+  </div>
+  <div class="card"><h3>Mediana €/h por categoría</h3>${hbarsHTML(chart)}</div>
+  <div class="card"><h3>Por gremio</h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr>
+      <th>Gremio (según el título)</th><th class="num">Mediana €/h</th><th class="num">P25 – P75</th><th class="num">Líneas</th>
+    </tr></thead><tbody>${gres}</tbody></table></div>
+    <p class="note" style="margin-top:6px">Solo se asigna gremio cuando el título lo nombra (p. ej. «Oficial 1ª electricista»); los títulos genéricos («Oficial 1ª construcción») van a «Construcción / Obra civil».</p>
+  </div>
+  <div class="card"><h3>Títulos más frecuentes <span class="muted" style="font-weight:400;font-size:11.5px">· ${fmtInt(nTit)} títulos distintos en total; se muestran los 150 con más líneas</span></h3>
+    <div class="tbl-wrap" style="max-height:520px"><table class="tbl"><thead><tr>
+      <th>Título del BC3</th><th>Categoría</th><th>Gremio</th><th class="num">Mediana</th><th class="num">P25 – P75</th><th class="num">n</th>
+    </tr></thead><tbody>${tits}</tbody></table></div>
   </div>`;
 }
 

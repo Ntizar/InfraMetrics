@@ -36,6 +36,9 @@ Generado el {fecha} por `scripts/export_publico.py` (llama a `scripts/export_vis
 - `composiciones.json`: composición típica de cada concepto (desglose BC3 ~D: materiales, mano de
   obra, maquinaria, con precio básico, rendimiento y aporte) por índice de concepto; el visor la
   pide solo al abrir una ficha.
+- `personal.json`: precio de la hora de personal (mano de obra de los BC3): escalafón de categorías
+  (aprendiz → peón → ayudante → oficial → capataz → técnico → ingeniero), por gremio y por título del
+  BC3, con mediana, P25–P75, mín–máx, n y nº de documentos; lo carga el visor al entrar en `#/personal`.
 - `README.md`: este fichero.
 
 Para regenerar:

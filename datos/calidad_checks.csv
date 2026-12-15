@@ -274,3 +274,8 @@ id,run_at,check_name,target,passed,severity,details
 273,2026-12-14T22:21:51Z,mediciones_cuadran_presupuesto,document:136911,0,media,suma=1002305.84 raiz=1047439.69 desviacion=4.31%
 274,2026-12-14T22:21:51Z,mediciones_cuadran_presupuesto,document:136913,0,media,suma=131966.25 raiz=135921.38 desviacion=2.91%
 275,2026-12-14T22:21:51Z,mediciones_cuadran_presupuesto,document:136914,0,media,suma=271206.36 raiz=279336.85 desviacion=2.91%
+276,2026-12-15T04:50:51Z,mediciones_cuadran_presupuesto,document:136937,0,media,suma=176925.81 raiz=181997.89 desviacion=2.79%
+277,2026-12-15T04:50:51Z,mediciones_cuadran_presupuesto,document:137221,1,media,suma=419759.07 raiz=419759.08 desviacion=0.0%
+278,2026-12-15T04:50:51Z,mediciones_cuadran_presupuesto,document:137340,1,media,suma=63518.95 raiz=63413.8 desviacion=0.17%
+279,2026-12-15T04:50:51Z,mediciones_cuadran_presupuesto,document:137450,0,media,suma=1785855.77 raiz=1839371.65 desviacion=2.91%
+280,2026-12-15T04:50:51Z,mediciones_cuadran_presupuesto,document:137465,0,media,suma=311235.28 raiz=329883.71 desviacion=5.65%

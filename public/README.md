@@ -1,6 +1,6 @@
 # public/ — visor estático de InfraMetrics
 
-Generado el 2026-12-14 22:46:46 UTC por `scripts/export_publico.py` (llama a `scripts/export_visor.py`).
+Generado el 2026-12-15 06:09:31 UTC por `scripts/export_publico.py` (llama a `scripts/export_visor.py`).
 
 - `index.html`: shell del visor (sin datos incrustados; carga `visor.css`, `visor.js` y `visor.json`).
 - `visor.css` / `visor.js`: estilos y lógica del visor (búsqueda, ficha, comparador, constructor de
@@ -11,6 +11,9 @@ Generado el 2026-12-14 22:46:46 UTC por `scripts/export_publico.py` (llama a `sc
 - `composiciones.json`: composición típica de cada concepto (desglose BC3 ~D: materiales, mano de
   obra, maquinaria, con precio básico, rendimiento y aporte) por índice de concepto; el visor la
   pide solo al abrir una ficha.
+- `personal.json`: precio de la hora de personal (mano de obra de los BC3): escalafón de categorías
+  (aprendiz → peón → ayudante → oficial → capataz → técnico → ingeniero), por gremio y por título del
+  BC3, con mediana, P25–P75, mín–máx, n y nº de documentos; lo carga el visor al entrar en `#/personal`.
 - `README.md`: este fichero.
 
 Para regenerar:

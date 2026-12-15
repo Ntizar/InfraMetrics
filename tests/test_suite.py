@@ -265,5 +265,37 @@ class TestComposicion(unittest.TestCase):
         self.assertAlmostEqual(comps[0][2] * comps[0][3] * comps[0][4], 81.6)
 
 
+class TestPersonal(unittest.TestCase):
+    def _mod(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "build_personal", ROOT / "scripts" / "build_personal.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_clasifica_categorias_y_gremios(self):
+        mod = self._mod()
+        n = mod.norm_txt
+        self.assertEqual(mod.rol_de(n("PEON ORDINARIO CONSTRUCCION")), "peon_ordinario")
+        self.assertEqual(mod.rol_de(n("PEÓN ESPECIALISTA")), "peon_especialista")
+        self.assertEqual(mod.rol_de(n("AYUDANTE ELECTRICISTA")), "ayudante")
+        self.assertEqual(mod.rol_de(n("OFICIAL 2ª")), "oficial_2")
+        self.assertEqual(mod.rol_de(n("OFICIAL 1ª FONTANERO")), "oficial_1")
+        self.assertEqual(mod.rol_de(n("OF. 1ª PINTOR")), "oficial_1")
+        self.assertEqual(mod.rol_de(n("CAPATAZ")), "capataz")
+        self.assertEqual(mod.rol_de(n("Ingeniero técnico de obras públicas")), "ingeniero_tecnico")
+        self.assertEqual(mod.rol_de(n("Ingeniero de caminos, canales y puertos")), "ingeniero")
+        self.assertEqual(mod.rol_de(n("Cuadrilla de albañilería")), "cuadrilla")
+        self.assertEqual(mod.rol_de(n("Medidas las horas trabajadas")), "otros")
+        self.assertEqual(mod.gremio_de(n("OFICIAL 1ª FONTANERO")), "Fontanero / Climatización")
+        self.assertEqual(mod.gremio_de(n("Ayudante electricista")), "Electricista")
+        # el escalafón va de peón a ingeniero
+        orden = [r[0] for r in mod.ROLES]
+        self.assertLess(orden.index("peon_ordinario"), orden.index("oficial_1"))
+        self.assertLess(orden.index("oficial_1"), orden.index("ingeniero"))
+        self.assertEqual(orden[-1], "otros")
+
+
 if __name__ == "__main__":
     unittest.main()

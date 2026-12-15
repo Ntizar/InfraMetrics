@@ -111,6 +111,35 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   77 MB (<100 MB, tope de GitHub): se quitó `contract_title` (está en `expedientes.csv` por `contract_id`)
   para no rebasarlo.
 
+### Precio de la hora de personal y familias en orden alfabético (15-dic-2026)
+
+- **Factores ordenados alfabéticamente** («naturaleza de los trabajos»): `D.familias` ya salía ordenada
+  en el JSON, pero las vistas la reordenaban por volumen; ahora el gráfico del Resumen («Observaciones
+  por familia»), la tabla «Familias del catálogo» de Explorar, las barras de Agrupar con dimensión
+  familia y los dos selects de familia van en orden alfabético español (`localeCompare('es')`).
+- **`#/personal` — «Precio de la hora de personal»** (nueva vista del visor, nav ⚒ Personal):
+  - Fuente: **6.446 líneas de mano de obra de 226 BC3** (`doc_concepts.kind='mano_de_obra'`,
+    unidad horaria, 1 < precio < 200 €/h). `scripts/build_personal.py` las clasifica en un **rol**
+    (aprendiz → peón ordinario → peón especialista → ayudante → especialista → oficial 3ª/2ª/1ª →
+    cuadrilla → maquinista → capataz → técnico → ingeniero técnico → ingeniero superior → sin
+    clasificar, en ese orden = escalafón) y un **gremio** cuando el título lo nombra.
+  - Mediana €/h (P25–P75): peón ordinario 19,88 (16,95–21,69) · peón especialista 20,50 · ayudante 21,00 ·
+    oficial 2ª 21,40 · oficial 1ª 22,75 (20,00–24,39) · capataz/encargado 23,39 · técnico 30,00 ·
+    ingeniero técnico 33,59 · ingeniero superior 39,72 (36,37–48,00). Cuadrilla (equipo) 44,60.
+  - La vista pinta: escalafón (mediana, P25–P75, mín–máx, líneas, documentos), barras por categoría,
+    tabla por gremio y **766 títulos originales del BC3** (se muestran los 150 con más líneas), con
+    enlace al CSV.
+  - Salidas: `public/personal.json` (75 KB, carga perezosa como `composiciones.json`) y
+    **`datos/mano_de_obra.csv`** (6.446 filas: documento, contrato, provincia, año, título, categoría,
+    gremio, unidad, precio €/h, URL del documento).
+  - Aviso claro en la vista: es el **precio básico de mano de obra del BC3** (€/h sin Seguridad
+    Social ni pluses), no una tabla salarial; la categoría se deduce del texto.
+- `tests`: `TestPersonal` (clasificador de roles y gremios + orden del escalafón) → **18/18 OK**.
+  `?v=8`. Cron `inframetrics-export.sh` regenera `personal.json` y lo copia a gh-pages.
+- Nota: los crons nocturnos (`feed`+`lote`) corrieron a las 04:15–04:51 y añadieron 35 contratos /
+  3.761 documentos / 664 observaciones (148.095 obs, 104.387 partidas); el snapshot publicado ya
+  los incluye (visor 12,96 MB, 16.768 composiciones).
+
 ### Composición de partidas y presupuesto con filtro (14-dic-2026, noche 3)
 
 - **Tabla `doc_concepts`**: todos los conceptos de cada BC3 con descomposición (~D), incluidos los
