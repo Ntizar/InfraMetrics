@@ -41,7 +41,7 @@ let PERS = null;       // precio de hora de personal (personal.json)
 let _persPid = null;
 function cargarPersonal() {
   if (_persPid) return _persPid;
-  const v = encodeURIComponent((D.generado || '').slice(0, 13));
+  const v = encodeURIComponent(D.generado || '1');
   _persPid = fetch('personal.json?v=' + v).then((r) => r.ok ? r.json() : null).then((j) => {
     PERS = j || { roles: [], titulos: [], gremios: [] };
     const h = parseHash();
