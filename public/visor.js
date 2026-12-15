@@ -307,6 +307,7 @@ function filtrosHTML(q, opt = {}) {
 
 /* ------------------------------ router ------------------------------ */
 const NAV = [
+  ['inicio', 'Inicio', '⌂'],
   ['resumen', 'Resumen', '▤'],
   ['buscar', 'Buscar', '⌕'],
   ['stats', 'Estadísticas', '▥'],
@@ -319,7 +320,8 @@ const NAV = [
   ['metodologia', 'Metodología', '§'],
 ];
 const TITLES = {
-  resumen: 'Resumen', buscar: 'Buscar conceptos', stats: 'Estadísticas del concepto',
+  inicio: 'InfraMetrics · precios reales de obra',
+  resumen: 'Resumen', buscar: 'Buscar un precio', stats: 'Estadísticas del concepto',
   comparar: 'Comparar conceptos', agrupar: 'Constructor de estadísticas', presupuesto: 'Presupuesto',
   personal: 'Precio de la hora de personal',
   explorar: 'Explorar el catálogo', proyectos: 'Expedientes con precios', metodologia: 'Metodología',
@@ -355,12 +357,13 @@ function renderNav(sec) {
 
 function render() {
   const { parts, q } = parseHash();
-  const sec = parts[0] || 'resumen';
+  const sec = parts[0] || 'inicio';
   renderNav(sec);
   const view = $('#view');
   let html = '';
   try {
-    if (sec === 'resumen') html = viewResumen(q, parts);
+    if (sec === 'inicio') html = viewInicio(q, parts);
+    else if (sec === 'resumen') html = viewResumen(q, parts);
     else if (sec === 'buscar') html = viewBuscar(q, parts);
     else if (sec === 'stats') html = viewStats(q, parts);
     else if (sec === 'presupuesto') html = viewPresupuesto(q, parts);
@@ -376,6 +379,7 @@ function render() {
     html = '<div class="err">Error al pintar: ' + esc(err.message) + '</div>';
   }
   view.innerHTML = html;
+  view.onclick = null;   // cada vista cablea su propio onclick si lo necesita
 
   // delegación global de cambios de filtro
   view.onchange = (e) => {
@@ -406,7 +410,8 @@ function render() {
     }
   };
   try {
-    if (sec === 'buscar') wireBuscar();
+    if (sec === 'inicio') wireInicio();
+    else if (sec === 'buscar') wireBuscar();
     else if (sec === 'stats') wireStats(parts[1]);
     else if (sec === 'presupuesto') wirePresupuesto();
     else if (sec === 'comparar') wireComparar(q);
@@ -416,6 +421,108 @@ function render() {
   } catch (err) { console.error(err); }
 
   if (sec === 'buscar' && typeof renderSearchResults === 'function' && $('#search-res')) renderSearchResults();
+}
+
+/* ------------------------------ INICIO (landing) ------------------------------ */
+const EJEMPLOS = ['hormigon ha 25', 'excavacion', 'tuberia acero', 'luminaria', 'pintura', 'zanja'];
+
+function sugItems(q) {
+  const toks = norm(q).split(/\s+/).filter(Boolean);
+  if (!toks.length) return [];
+  const out = [];
+  for (const it of ITEMS) {
+    let sc = 0, ok = true;
+    for (const t of toks) {
+      let ts = 0;
+      if (it.nn === t) ts = 160;
+      else if (it.nn.startsWith(t)) ts = 95;
+      else if (it.nn.includes(t)) ts = 45;
+      if (it.nc.includes(t)) ts = Math.max(ts, 30);
+      if (it.nf.includes(t)) ts = Math.max(ts, 12);
+      if (!ts) { ok = false; break; }
+      sc += ts;
+    }
+    if (ok) out.push([sc, it]);
+  }
+  out.sort((a, b) => (b[0] - a[0]) || (ITEM_NE[b[1].i] - ITEM_NE[a[1].i]));
+  return out.slice(0, 8).map((x) => x[1]);
+}
+
+function viewInicio() {
+  const R = D.resumen;
+  const fams = D.familias.slice().sort((a, b) => a.localeCompare(b, 'es'));
+  const chips = EJEMPLOS.map((e) => `<a class="chip" href="${buildHash('buscar', { q: e })}">${esc(e)}</a>`).join('');
+  const famChips = fams.map((f) => `<a class="chip" href="${buildHash('buscar', { fam: f })}">${esc(f)}</a>`).join('');
+  const bajaPill = R.baja ? `<span class="pill">baja mediana de adjudicación <b>${fmtN((1 - R.baja.med) * 100)} %</b></span>` : '';
+  return `<div class="land">
+  <section class="land-top">
+    <div class="kick">Datos públicos · licitaciones PLACSP · presupuestos BC3</div>
+    <h1>Cuánto cuesta de verdad<br>la obra en España</h1>
+    <p class="sub">Busca un concepto y mira lo que se presupuesta: precio mediano, rango habitual, cuántas veces aparece y el documento original. Sin registro y sin instalar nada.</p>
+    <form class="land-search" id="land-form" autocomplete="off">
+      <div class="box"><span class="mg">⌕</span>
+        <input id="land-q" placeholder="¿Qué necesitas presupuestar? Ej.: hormigón HA-25, excavación, tubería de acero…" autofocus spellcheck="false">
+        <div class="sug" id="land-sug" style="display:none"></div>
+      </div>
+      <button class="go" type="submit">Buscar</button>
+    </form>
+    <div class="chips">Prueba con: ${chips}<a class="chip" href="#/personal">€/h oficial 1ª ⚒</a></div>
+  </section>
+  <div class="land-strip">
+    <span class="pill"><b>${fmtInt(R.contratos)}</b> expedientes de obra</span>
+    <span class="pill"><b>${fmtInt(R.obs_total)}</b> precios</span>
+    <span class="pill"><b>${fmtInt(R.items)}</b> conceptos</span>
+    <span class="pill"><b>${fams.length}</b> familias</span>
+    ${bajaPill}
+  </div>
+  <div class="entries">
+    <a class="entry" href="#/buscar"><div class="ic">⌕</div><div class="t">Buscar un precio</div>
+      <div class="d">Hormigón, excavación, tubería, luminaria… con mediana y rango habitual.</div><div class="m">${fmtInt(R.items)} conceptos</div></a>
+    <a class="entry" href="#/presupuesto"><div class="ic">€</div><div class="t">Hacer un presupuesto</div>
+      <div class="d">Añade partidas y mira el importe: mediana y lo que queda tras la baja de adjudicación.</div><div class="m">venta estimada</div></a>
+    <a class="entry" href="#/personal"><div class="ic">⚒</div><div class="t">Precio de la hora</div>
+      <div class="d">De peón a ingeniero, por gremio, con la cuota empresa de la Seguridad Social.</div><div class="m">escalafón completo</div></a>
+    <a class="entry" href="#/explorar"><div class="ic">◎</div><div class="t">Explorar y comparar</div>
+      <div class="d">Estadísticas por provincia, año, familia y unidad; comparador de conceptos.</div><div class="m">catálogo completo</div></a>
+  </div>
+  <div class="sec">
+    <div class="h"><h3>Explora por familia</h3><span class="s">${fams.length} familias · orden alfabético</span></div>
+    <div class="chips">${famChips}</div>
+  </div>
+  <div class="grid3" style="margin-top:18px">
+    <div class="card"><h3>1 · De dónde salen los datos</h3><p class="small muted">De los presupuestos y cuadros de precios BC3 de licitaciones públicas de PLACSP. Cada precio guarda su documento, su URL y su método de extracción.</p></div>
+    <div class="card"><h3>2 · Qué te enseñamos</h3><p class="small muted">La mediana del precio de proyecto, el rango habitual (P25–P75), cuántos precios hay y en cuántos expedientes; también la baja real de adjudicación.</p></div>
+    <div class="card"><h3>3 · Cómo usarlo</h3><p class="small muted">Busca por lo que necesitas, abre la ficha para ver distribución, evolución y territorio, y súmalo a un presupuesto para comparar con la competencia.</p></div>
+  </div>
+  <p class="note" style="margin-top:12px">Datos abiertos y reproducibles · <a href="#/metodologia">metodología</a> · <a href="#/proyectos">expedientes</a> · <a href="#/resumen">panel de datos</a></p>
+</div>`;
+}
+
+function wireInicio() {
+  const form = $('#land-form'), inp = $('#land-q'), sug = $('#land-sug');
+  if (!form || !inp || !sug) return;
+  const showSug = () => {
+    const q = inp.value.trim();
+    if (q.length < 2) { sug.innerHTML = ''; sug.style.display = 'none'; return; }
+    const list = sugItems(q);
+    if (!list.length) { sug.style.display = 'none'; return; }
+    sug.innerHTML = list.map((it) => {
+      const st = itemStats(it.i, 'E');
+      return `<div data-i="${it.i}"><span>${esc(it.name)}</span><span class="c">${st ? fmtN(st.median) + ' €/' + esc(it.unit || 'ud') + ' · ' : ''}${esc(it.code)}</span></div>`;
+    }).join('');
+    sug.style.display = 'block';
+  };
+  inp.oninput = showSug;
+  inp.onkeydown = (e) => { if (e.key === 'Escape') sug.style.display = 'none'; };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const v = inp.value.trim();
+    if (v) go('buscar', { q: v }); else inp.focus();
+  };
+  sug.onclick = (e) => {
+    const d = e.target.closest('div[data-i]');
+    if (d) location.hash = '#/stats/' + d.dataset.i;
+  };
 }
 
 /* ------------------------------ RESÚMEN ------------------------------ */
@@ -535,28 +642,32 @@ function viewBuscar(q) {
   const famOpts = '<option value="">Todas</option>' + D.familias.slice().sort((a, b) => a.localeCompare(b, 'es')).map((f) => `<option value="${esc(f)}" ${f === SQ.fam ? 'selected' : ''}>${esc(f)}</option>`).join('');
   const unitOpts = '<option value="">Todas</option>' + D.unidades.filter(Boolean).map((u) => `<option value="${esc(u)}" ${u === SQ.unit ? 'selected' : ''}>${esc(u)}</option>`).join('');
   const minOpts = [0, 3, 10, 30, 100, 300].map((n) => `<option value="${n}" ${n === SQ.minn ? 'selected' : ''}>${n === 0 ? 'cualquiera' : '≥ ' + n}</option>`).join('');
-  const catOpts = `<option value="E" ${SQ.cat === 'E' ? 'selected' : ''}>E (proyecto)</option>
-    <option value="all" ${SQ.cat === 'all' ? 'selected' : ''}>E + D</option>
-    <option value="D" ${SQ.cat === 'D' ? 'selected' : ''}>D (estimado)</option>`;
+  const catOpts = `<option value="E" ${SQ.cat === 'E' ? 'selected' : ''}>E (precio de proyecto)</option>
+    <option value="all" ${SQ.cat === 'all' ? 'selected' : ''}>E + D (todas)</option>
+    <option value="D" ${SQ.cat === 'D' ? 'selected' : ''}>D (estimado por baja)</option>`;
+  const pHit = /(peon|oficial|aprendiz|ayudante|cuadrilla|capataz|maquinista|ingenier|arquitect|tecnico|topograf|encargado|gremio|por hora|hora)/i.test(SQ.q || '');
   return `
   <div class="searchbox"><span class="mg">⌕</span>
-    <input id="q" placeholder="Buscar concepto, código o familia… (p. ej. hormigón, tubería acero, m², tierras)" value="${esc(SQ.q)}" autofocus autocomplete="off" spellcheck="false">
+    <input id="q" placeholder="Escribe lo que buscas: «hormigón HA-25», «excavación», «tubería de acero»…" value="${esc(SQ.q)}" autofocus autocomplete="off" spellcheck="false">
   </div>
-  <div class="filters">
-    <label class="fld">Familia<select id="f-fam">${famOpts}</select></label>
-    <label class="fld">Unidad<select id="f-unit">${unitOpts}</select></label>
-    <label class="fld">n obs<select id="f-minn">${minOpts}</select></label>
-    <label class="fld">Evidencia<select id="f-cat">${catOpts}</select></label>
-    <label class="fld">Concepto<select id="f-spec">
-      <option value="" ${SQ.spec === '' ? 'selected' : ''}>todos</option>
-      <option value="1" ${SQ.spec === '1' ? 'selected' : ''}>específicos (con atributos)</option>
-      <option value="0" ${SQ.spec === '0' ? 'selected' : ''}>genéricos</option>
-    </select></label>
-    <span style="flex:1"></span>
-    <span class="muted small" id="res-count"></span>
-  </div>
+  ${pHit ? `<div class="banner" style="margin-top:8px"><div class="t">¿Buscas el precio de la hora de personal?</div>
+    Hay una vista con €/h por categoría y gremio, de peón a ingeniero, con la cuota empresa. <a class="btn sm" href="#/personal">Abrir Personal ⚒</a></div>` : ''}
+  <details class="adv"><summary>Filtros opcionales: familia, unidad, nº de precios…</summary>
+    <div class="filters">
+      <label class="fld">Familia<select id="f-fam">${famOpts}</select></label>
+      <label class="fld">Unidad<select id="f-unit">${unitOpts}</select></label>
+      <label class="fld">Nº de precios<select id="f-minn">${minOpts}</select></label>
+      <label class="fld">Evidencia<select id="f-cat">${catOpts}</select></label>
+      <label class="fld">Concepto<select id="f-spec">
+        <option value="" ${SQ.spec === '' ? 'selected' : ''}>todos</option>
+        <option value="1" ${SQ.spec === '1' ? 'selected' : ''}>específicos (con atributos)</option>
+        <option value="0" ${SQ.spec === '0' ? 'selected' : ''}>genéricos</option>
+      </select></label>
+    </div>
+  </details>
+  <div class="small muted" id="res-count" style="margin:6px 0"></div>
   <div id="search-res"></div>
-  <p class="note" style="margin-top:8px">Haz clic en una fila para abrir la ficha del concepto con su distribución, evolución y desglose territorial.
+  <p class="note" style="margin-top:8px">Toca una fila para abrir la ficha: distribución, evolución, territorio y composición típica.
     Los importes son € por unidad del concepto. <b>E</b> = precio de proyecto (BC3 de licitación); <b>D</b> = estimado por baja global.</p>`;
 }
 
@@ -575,9 +686,27 @@ function syncSearchURL() {
 
 function renderSearchResults() {
   if (!SQ || !$('#search-res')) return;
-  const res = searchItems(SQ);
   const cnt = $('#res-count');
-  if (cnt) cnt.textContent = res.length.toLocaleString('es-ES') + ' conceptos · ' + res.reduce((a, r) => a + r.n, 0).toLocaleString('es-ES') + ' obs';
+  const sinNada = !SQ.q && !SQ.fam && !SQ.unit && !SQ.minn && !SQ.spec && SQ.cat === 'E';
+  if (sinNada) {
+    if (cnt) cnt.textContent = '';
+    const fams = D.familias.slice().sort((a, b) => a.localeCompare(b, 'es'));
+    $('#search-res').innerHTML = `<div class="card" style="margin-top:6px">
+      <h3>Empieza por aquí</h3>
+      <p class="small muted">Escribe arriba lo que necesitas presupuestar, o elige un ejemplo:</p>
+      <div class="chips">${EJEMPLOS.map((e) => `<a class="chip" href="${buildHash('buscar', { q: e })}">${esc(e)}</a>`).join('')}</div>
+      <p class="small muted" style="margin-top:12px">O entra por familia (orden alfabético):</p>
+      <div class="chips">${fams.map((f) => `<a class="chip" href="${buildHash('buscar', { fam: f })}">${esc(f)}</a>`).join('')}</div>
+      <p class="small muted" style="margin-top:12px">También puedes <a href="#/personal">buscar el precio de la hora de personal</a> (de peón a ingeniero).</p>
+    </div>`;
+    return;
+  }
+  const res = searchItems(SQ);
+  if (cnt) {
+    const hayFiltro = SQ.fam || SQ.unit || SQ.minn || SQ.spec || SQ.cat !== 'E';
+    cnt.innerHTML = `${res.length.toLocaleString('es-ES')} conceptos · ${res.reduce((a, r) => a + r.n, 0).toLocaleString('es-ES')} precios`
+      + (hayFiltro ? ` · <a class="chip" href="${buildHash('buscar', { q: SQ.q })}">Quitar filtros ✕</a>` : '');
+  }
   const rows = res.slice(0, SQ.limit);
   const th = (key, label, num) => {
     const on = SQ.sort === key;
@@ -586,33 +715,31 @@ function renderSearchResults() {
   };
   let h = '';
   if (!res.length) {
-    h = '<div class="empty" style="padding:40px 0">Sin resultados. Prueba con menos filtros o sin palabras.<br><span class="small">Ejemplos: <a href="#/buscar?q=hormigon">hormigon</a> · <a href="#/buscar?q=acero">acero</a> · <a href="#/buscar?q=excavacion">excavacion</a> · <a href="#/buscar?q=alumbrado">alumbrado</a></span></div>';
+    h = `<div class="card"><div class="empty" style="padding:22px 0">Nada con «${esc(SQ.q)}»${SQ.fam ? ' en la familia ' + esc(SQ.fam) : ''}. Prueba con otra palabra o con menos filtros.</div>
+      <div class="chips" style="justify-content:center">${EJEMPLOS.map((e) => `<a class="chip" href="${buildHash('buscar', { q: e })}">${esc(e)}</a>`).join('')}</div>
+      <p class="small muted" style="text-align:center;margin-top:8px">¿Buscabas el precio de la hora de personal? <a href="#/personal">Ir a Personal ⚒</a></p></div>`;
   } else {
     h = `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-      ${th('name', 'Concepto')}${th('fam', 'Familia')}${th('unit', 'Ud')}
-      ${th('n', 'n', 1)}${th('contr', 'Exp.', 1)}${th('median', 'Mediana', 1)}
-      ${th('p25', 'P25 – P75', 1)}${th('mean', 'Media', 1)}${th('iqr', 'IQR', 1)}
+      ${th('name', 'Concepto')}${th('unit', 'Ud')}${th('median', 'Precio mediana', 1)}
+      ${th('p25', 'Rango habitual (P25–P75)', 1)}${th('n', 'Nº precios', 1)}${th('contr', 'Expedientes', 1)}
     </tr></thead><tbody>` + rows.map((r) => {
       const st = r.st;
-      const p25 = st ? fmtN(st.p25) : '—', p75 = st ? fmtN(st.p75) : '—';
       const gen = r.it.spec ? '' : '<span class="tag" style="margin-left:6px" title="Concepto genérico: agrupa partidas de la familia y unidad sin atributos discriminantes (HA-25, DN300…)">genérico</span>';
       return `<tr class="click" data-i="${r.it.i}">
-        <td><div class="nm">${esc(r.it.name)}${gen}</div><div class="cd">${esc(r.it.code)}</div>${r.it.desc ? `<div class="small muted" style="max-width:560px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(r.it.desc)}">${esc(r.it.desc)}</div>` : ''}</td>
-        <td><span class="tag">${esc(r.it.fam)}</span></td>
+        <td><div class="nm">${esc(r.it.name)}${gen}</div><div class="cd">${esc(r.it.code)}</div>${r.it.desc ? `<div class="small muted" style="max-width:560px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(r.it.desc)}">${esc(r.it.desc)}</div>` : ''}<div style="margin-top:3px"><span class="tag">${esc(r.it.fam)}</span></div></td>
         <td>${esc(r.it.unit || '—')}</td>
+        <td class="num"><b>${st ? fmtN(st.median) + ' €' : '—'}</b></td>
+        <td class="num">${st ? fmtN(st.p25) + ' – ' + fmtN(st.p75) + ' €' : '—'}</td>
         <td class="num">${r.n ? fmtInt(r.n) : '—'}</td>
         <td class="num">${st && st.contracts != null ? fmtInt(st.contracts) : '—'}</td>
-        <td class="num"><b>${st ? fmtN(st.median) : '—'}</b></td>
-        <td class="num">${st ? p25 + ' – ' + p75 : '—'}</td>
-        <td class="num">${st ? fmtN(st.mean) : '—'}</td>
-        <td class="num">${st ? fmtN(st.iqr) : '—'}</td>
       </tr>`;
     }).join('') + `</tbody></table></div>`;
     if (res.length > rows.length) {
       h += `<div style="text-align:center;margin-top:10px"><button class="btn" data-act="more">Mostrar más (${Math.min(300, res.length - rows.length)} de ${fmtInt(res.length - rows.length)})</button></div>`;
     }
   }
-  $('#search-res').innerHTML = h;
+  const box = $('#search-res');
+  box.innerHTML = h;
 }
 
 function wireBuscar() {

@@ -111,6 +111,24 @@ bash ~/Projects/InfraMetrics/scripts/bulk_bc3.sh       # lotes solo de documento
   77 MB (<100 MB, tope de GitHub): se quitó `contract_title` (está en `expedientes.csv` por `contract_id`)
   para no rebasarlo.
 
+### Landing nueva y buscador simple (15-dic-2026)
+
+- **Nueva portada (`#/inicio`, raíz del visor)**: titular claro («Cuánto cuesta de verdad la obra en
+  España»), **buscador grande** con sugerencias al escribir (nombre, unidad, mediana y código; clic →
+  ficha) y botón Buscar; chips de ejemplos (`hormigon ha 25`, `excavacion`, `tuberia acero`,
+  `luminaria`, `pintura`, `zanja`, `€/h oficial 1ª`); tira de cifras (8.772 expedientes · 148.095
+  precios · 37.951 conceptos · 29 familias · baja mediana 5,33 %); 4 tarjetas de entrada (Buscar un
+  precio, Hacer un presupuesto, Precio de la hora, Explorar y comparar); «Explora por familia» (29
+  chips alfabéticos); «cómo funciona» en 3 pasos. `Resumen` pasa a ser el panel de datos en la nav
+  (`Inicio` es el primer ítem; `#/resumen` sigue igual).
+- **Buscador simplificado (`#/buscar`)**: una caja grande y clara; **filtros dentro de un desplegable
+  «Filtros opcionales»** (`<details>`, cerrado por defecto); tabla reducida a Concepto (nombre, código,
+  descripción, familia) · Ud · **Precio mediana** · Rango habitual (P25–P75) · Nº precios ·
+  Expedientes; estado inicial «Empieza por aquí» con ejemplos y familias (sin tabla de 37.951 filas);
+  estado vacío con sugerencias; «Quitar filtros ✕» cuando hay filtro activo; aviso con enlace a
+  `#/personal` si la búsqueda parece de personal (oficial, peón, ingeniero, hora…).
+- `render()` limpia `view.onclick = null` antes de cablear la vista; `?v=11`.
+
 ### SS y pluses, precio real de venta, SQLite y unidades (15-dic-2026, mañana)
 
 - **Seguridad Social y pluses en `#/personal`**: nueva columna «Con cuota empresa €/h» (peón ordinario
