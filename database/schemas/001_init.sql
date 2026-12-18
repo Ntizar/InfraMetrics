@@ -369,6 +369,7 @@ CREATE TABLE IF NOT EXISTS price_evidence (
   page_no INTEGER,
   fragment TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_evidence_obs ON price_evidence(observation_id);
 
 CREATE TABLE IF NOT EXISTS price_statistics (
   item_id TEXT,

@@ -1,6 +1,32 @@
 # PROGRESS.md — InfraMetrics
 
 > Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
+## 2026-12-18 (tarde) · Radar y MCP desplegados en la VM
+
+- `radar_nan.sh --actualizar` real sobre la base de producto: 6 documentos (1.508 partidas
+  normalizadas, run_id 136), 16 fichas, Madrid 742 expedientes y 25 con partidas (antes 20).
+  Visor regenerado en `~/data/inframetrics/visor/` (`generado` 16:04:35Z, 175.796 obs;
+  `madrid.json` 3.000 filas de 14 documentos) y servido por la API en `127.0.0.1:8788/visor/`.
+  Partida comprobada contra el BC3 original (`7d06e01…bc3`, SHA-256 OK, `~C|U00S010|u|…|19.56|120525`).
+- `--solo-feeds --paginas 1`: 643 294+496 entradas (238+421 expedientes nuevos), agregadas 218,
+  menores 155+486; 0 errores. El MCP HTTP (127.0.0.1:8790/mcp, Bearer en
+  `~/.config/inframetrics/mcp.env`) responde 401 sin token, `initialize`, 27 herramientas y
+  `get_sync_status` con los tres canales.
+- El contenedor no admite `crontab` (`Permission denied`) ni systemd de usuario (`No medium found`):
+  `mcp_nan.sh instalar` y `radar_nan.sh instalar` se cortan en ese paso. Se usa el planificador
+  de Hermes: job `inframetrics-radar` (perfil tauro, no_agent, deliver local, `13,43 * * * *`)
+  → `~/.hermes/profiles/tauro/scripts/inframetrics-radar.sh` (misma lógica que `lote`, flags por
+  hora y log en `~/.local/state/inframetrics/radar.log`). El MCP HTTP corre como proceso
+  persistente lanzado a mano (`bash scripts/mcp_nan.sh http`); la unit de systemd queda escrita
+  pero sin bus que la cargue. Pendiente: pausar los antiguos `inframetrics-feed` (04:15) e
+  `inframetrics-lote` (04:30) del cron del perfil por defecto, que se solapan con el radar, y
+  configurar Qwen4 en `~/.config/inframetrics/radar.env` si se quiere revisión con IA.
+- Índice `idx_evidence_obs ON price_evidence(observation_id)` (en `001_init.sql` y en
+  `radar.ESQUEMA` para bases ya inicializadas): el JOIN de `scripts/madrid.py` pasa de ~19 min
+  a 0,7 s con el mismo resultado. `python -m unittest discover -s tests` → 21 tests OK.
+- Disco: 2,05 GiB libres al cierre (el radar se planta por debajo de 2 GiB). La copia diaria de
+  SQLite ocupa ~150 MB y la retención actual son 14 días: revisar antes de que llene el disco.
+
 ## 2026-12-18 · MCP y sindicación
 
 27 herramientas probadas con SQLite. Cliente MCP oficial verificado por stdio y Streamable HTTP

@@ -20,10 +20,14 @@ from workers import discovery, download, extraction, normalization
 from workers import nan_revision, sindicacion
 from scripts import madrid
 
+# El índice sobre price_evidence(observation_id) también se aplica aquí porque
+# init_db() no reejecuta 001_init.sql cuando la base ya está inicializada: sin él,
+# el JOIN de madrid.py recorre price_evidence entera (119 k x 119 k, ~20 min).
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS radar(
  tipo TEXT, clave TEXT, intentos INTEGER, siguiente INTEGER, estado TEXT,
  PRIMARY KEY(tipo,clave));
+CREATE INDEX IF NOT EXISTS idx_evidence_obs ON price_evidence(observation_id);
 """
 
 
