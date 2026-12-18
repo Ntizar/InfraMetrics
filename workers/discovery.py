@@ -39,6 +39,14 @@ FUENTES_BASE = [
     },
 ]
 
+for canal, nombre, ruta in [
+    ('agregadas', 'Plataformas agregadas sin menores', '1044/PlataformasAgregadasSinMenores'),
+    ('menores', 'Contratos menores de perfiles alojados', '1143/contratosMenoresPerfilesContratantes')
+]:
+    FUENTES_BASE.append(dict(FUENTES_BASE[0], id=canal, name='PLACSP · '+nombre,
+        url='https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_'+ruta+'.atom',
+        temporal_coverage='Según páginas descargadas', access_type='ATOM', update_frequency='Cada lote'))
+
 CONTRATO_TIPOS = {"1": "suministro", "2": "servicios", "3": "obras"}
 
 
@@ -119,10 +127,10 @@ def _upsert_company(con, name: str | None, nif: str | None) -> str | None:
     return cid
 
 
-def contract_id(c: dict) -> str:
+def contract_id(c: dict, source_id: str = "placsp") -> str:
     buyer = c.get("buyer") or {}
     bk = buyer_key(buyer).replace(":", "_")
-    return f"placsp:{bk}:{c['folder_id']}"
+    return f"{source_id}:{bk}:{c['folder_id']}"
 
 
 def _compute_coefficient(c: dict) -> float | None:
@@ -150,8 +158,10 @@ def _compute_coefficient(c: dict) -> float | None:
 
 def upsert_entry(con, c: dict, source_id: str = "placsp") -> tuple[str, str]:
     """Inserta o actualiza un expediente. Devuelve (id, 'nuevo'|'actualizado'|'igual')."""
-    cid = contract_id(c)
+    cid = contract_id(c, source_id)
     prev = con.execute("SELECT id, updated_at FROM contracts WHERE id=?", (cid,)).fetchone()
+    if prev and prev["updated_at"] and (not c.get("updated_at") or c["updated_at"] < prev["updated_at"]):
+        return cid, "igual"
     proj = c.get("project") or {}
     loc = proj.get("location") or {}
     buyer = c.get("buyer") or {}
@@ -192,8 +202,6 @@ def upsert_entry(con, c: dict, source_id: str = "placsp") -> tuple[str, str]:
         con.execute(f"INSERT INTO contracts({cols}) VALUES({ph})", data)
         estado = "nuevo"
     else:
-        if prev["updated_at"] and c.get("updated_at") and c["updated_at"] < prev["updated_at"]:
-            return cid, "igual"
         upd = {k: v for k, v in data.items() if k != "id"}
         sets = ", ".join(f"{k}=:{k}" for k in upd.keys())
         con.execute(f"UPDATE contracts SET {sets} WHERE id=:id", {**upd, "id": cid})

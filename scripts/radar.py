@@ -17,7 +17,7 @@ from connectors import placsp, placsp_detalle
 from core import http
 from core.db import connect, init_db, db_path
 from workers import discovery, download, extraction, normalization
-from workers import nan_revision
+from workers import nan_revision, sindicacion
 from scripts import madrid
 
 ESQUEMA = """
@@ -49,7 +49,9 @@ def fuentes(inicio, hoy):
 
 def alimentar(con, inicio):
     for clave, url in fuentes(inicio, dt.date.today()):
-        if con.execute("SELECT 1 FROM radar WHERE tipo='feed' AND clave=? AND siguiente>unixepoch()",
+        if clave == "actual":
+            continue
+        if con.execute("SELECT 1 FROM radar WHERE tipo='historico_todos' AND clave=? AND siguiente>unixepoch()",
                        (clave,)).fetchone():
             continue
         try:
@@ -59,13 +61,13 @@ def alimentar(con, inicio):
                 if error or status != 200:
                     raise IOError(status)
                 r = discovery.ingest_entries(con, placsp.iter_feed_file(str(ruta)),
-                    source_id='placsp', notes=clave, only_construction=True)
+                    source_id='placsp', notes=clave, only_construction=False)
                 ok = bool(r['entries_seen'] and not r['errors'])
-                registrar(con, 'feed', clave, ok, 14400 if clave == 'actual' else 10**10, json.dumps(r))
+                registrar(con, 'historico_todos', clave, ok, 10**10, json.dumps(r))
                 return ok
         except Exception as exc:
             con.rollback()
-            registrar(con, 'feed', clave, False, 0, type(exc).__name__)
+            registrar(con, 'historico_todos', clave, False, 0, type(exc).__name__)
             return False
     return True
 
@@ -74,7 +76,7 @@ def candidatos(con, tipo, limite):
     if tipo == 'ficha':
         origen = 'contracts c'
         campo = 'c.id'
-        condicion = """c.is_construction=1 AND c.url IS NOT NULL AND
+        condicion = """c.is_construction=1 AND c.source_id='placsp' AND c.status IS NOT 'RETIRADA' AND c.url IS NOT NULL AND
           (r.clave IS NOT NULL OR NOT EXISTS
            (SELECT 1 FROM documents d WHERE d.contract_id=c.id AND d.source_key='placsp_detalle'))"""
         orden = """EXISTS(SELECT 1 FROM documents b WHERE b.contract_id=c.id
@@ -131,6 +133,8 @@ def actualizar_visor(con):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--desde', type=int, default=2018)
+    p.add_argument('--paginas', type=int, choices=range(0,11), default=1)
+    p.add_argument('--solo-feeds', action='store_true')
     p.add_argument('--historico', action='store_true')
     p.add_argument('--estado', action='store_true')
     p.add_argument('--actualizar', action='store_true')
@@ -146,7 +150,11 @@ def main():
         if not a.estado:
             if shutil.disk_usage(db_path().parent).free < 2*1024**3:
                 raise SystemExit('Quedan menos de 2 GiB')
-            fallos += not alimentar(con, a.desde if a.historico else 9999)
+            fallos += sindicacion.sincronizar(con,a.paginas)
+            if a.historico:
+                fallos += not alimentar(con, a.desde)
+            if a.solo_feeds:
+                return int(bool(fallos))
             fallos += lote(con, 'ficha', 16)
             fallos += lote(con, 'documento', 6)
             extraidas = extraction.extract_pendientes(con, limit=8)

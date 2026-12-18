@@ -710,10 +710,10 @@ def analyze_budget(con: sqlite3.Connection, items: list[dict], filename: str | N
     ranked = sorted([r for r in out_items if r.get("impacto") is not None],
                     key=lambda r: abs(r["impacto"]), reverse=True)
     acc = 0.0
-    total_abs = sum(abs(r["impacto"]) for r in ranked) or 1.0
+    total_abs = sum(abs(r["impacto"]) for r in ranked)
     for r in ranked:
         acc += abs(r["impacto"])
-        r["peso_acumulado_pct"] = round(acc / total_abs * 100, 1)
+        r["peso_acumulado_pct"] = round(acc / total_abs * 100, 1) if total_abs else 0
     resumen = {
         "n_partidas": len(out_items), "n_comparables": matched,
         "importe_total": round(sum(r["importe"] for r in out_items), 2),

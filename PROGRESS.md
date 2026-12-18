@@ -1,6 +1,14 @@
 # PROGRESS.md — InfraMetrics
 
 > Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
+## 2026-12-18 · MCP y sindicación
+
+27 herramientas probadas con SQLite. Cliente MCP oficial verificado por stdio y Streamable HTTP
+local con token. 24 pruebas. Dos pasadas en base aislada sumaron 2.649 registros de canal,
+297 de Madrid. Perfiles 1.290, agregados 718, menores 641. Cabeceras de perfiles del 14 de
+diciembre y de los otros dos canales del 18. El último expediente agregado leído tenía fecha
+del 9 de diciembre. Cobertura parcial. Sin despliegue en NaN. Ver [operación MCP](docs/MCP.md).
+
 ## 2026-12-18 · Radar y presupuesto
 
 Prueba real aislada de sindicación 643. 56 expedientes de obra, 547 enlaces ATOM,

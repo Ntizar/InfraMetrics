@@ -12,6 +12,11 @@ Responde, con trazabilidad hasta el documento original, a:
 > ¿Cuánto cuesta realmente construir cualquier infraestructura en España, en cada territorio, en
 > cada momento y bajo qué condiciones contractuales?
 
+## MCP de contratación española
+
+[Instalación en NaN y conexión de Hermes](docs/MCP.md) · 27 herramientas · stdio y Streamable HTTP local.
+Consulta la cobertura con `get_sync_status` antes de buscar convocatorias o adjudicaciones.
+
 ## Presupuestos y radar de Madrid · 18 de diciembre de 2026
 
 [Guía de la VM, cron, Qwen4 y método](docs/RADAR.md) · [Presupuestar con la API local](http://127.0.0.1:8788/visor/#/presupuesto)
@@ -84,7 +89,9 @@ Variables: `INFRAMETRICS_DB`, `INFRAMETRICS_DATA_DIR`, `INFRAMETRICS_API_PORT`,
   `/api/v1/prices/geography`, `/api/v1/projects`, `/api/v1/contracts/{id}`, `/api/v1/companies`,
   `/api/v1/authorities`, `/api/v1/sources`, `/api/v1/coverage`, `/api/v1/quality`,
   `/api/v1/evidence/{id}`, `POST /api/v1/budgets/analyze`.
-- MCP: `apps/mcp/server.py` (JSON-RPC 2.0 sobre stdio, protocolo `2024-11-05`), 19 herramientas:
+- MCP · [guía](docs/MCP.md) y catálogo mediante `tools/list`. Las 27 herramientas incluyen
+  `get_sync_status`, `search_tenders`, `search_awards`, `search_companies`, `search_authorities`,
+  `get_market_summary`, `get_price_observations`, `estimate_budget`,
   `search_items`, `get_item`, `get_price_statistics`, `get_price_history`, `compare_regions`,
   `compare_projects`, `get_company_profile`, `get_authority_profile`, `get_contract_details`,
   `get_price_evidence`, `search_projects`, `get_material_prices`, `get_labor_prices`,

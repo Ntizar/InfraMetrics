@@ -29,17 +29,17 @@ Consulta `~/.local/state/inframetrics/radar.log` y configura su rotación en el 
 
 - Cada 30 minutos, hasta 16 fichas, 6 descargas, 8 extracciones y 4.000 normalizaciones.
   Madrid por lugar de ejecución, después el resto. Dentro de cada ámbito se prioriza BC3 y CPV 452.
-  La sindicación actual se revisa como máximo cada cuatro horas tras un éxito.
+  Se revisan tres cabeceras ATOM por turno. Consulta la [guía MCP](MCP.md).
 - A las 02:13 y 03:13 se permite además un ZIP mensual por turno, hacia atrás desde el mes
-  cerrado hasta enero de 2018. El feed actual tiene prioridad si toca. Un ZIP se marca completo
+  cerrado hasta enero de 2018. La tarea histórica se ejecuta después de las cabeceras. Un ZIP se marca completo
   tras leer obras sin errores. Los fallos tienen espera creciente, hasta siete días.
   La tabla radar registra el estado y la próxima fecha Unix por clave. Un solapamiento
   sale sin trabajar. Si quedan menos de 2 GiB al inicio, el proceso se detiene.
 - A las 05:13 se reconstruyen D, estadísticas e índice y se exportan los datos del visor.
   Se conservan blobs. Vigila disco, duración, memoria de exportación y pendientes.
   Para un lote histórico manual usa `bash scripts/radar_nan.sh --historico`.
-- Solo perfiles de contratante alojados en la sindicación 643 de PLACSP y contratos de obra.
-  No cubre todas las plataformas autonómicas, agregados, menores ni precios ocultos en PDF,
+- Metadatos de todos los sectores en perfiles alojados, agregados sin menores y menores de perfiles alojados.
+  Las fichas y precios se priorizan en obras del canal 643. Quedan fuera los precios ocultos en PDF,
   imágenes o formatos propietarios. Una ficha anterior con documentos de detalle ya guardados
   queda fuera del barrido inicial. Las fichas procesadas por el radar vuelven a revisión a los 30 días.
   Los archivos sin BC3 y los que acumulen tres errores de extracción requieren revisión manual.
