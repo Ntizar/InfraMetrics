@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from core import queries
-from core.config import ROOT, web_dir
+from core.config import ROOT, web_dir, db_path
 from core.db import connect, init_db, table_counts
 from core.util import sha256_bytes, utcnow
 from parsers import bc3
@@ -335,6 +335,19 @@ def admin_stats(request: Request, con=Depends(db)):
 
 # ------------------------------------------------------------------ web estática
 WEB = web_dir()
+
+
+@app.get("/visor/madrid.json", include_in_schema=False)
+@app.get("/visor/visor.json", include_in_schema=False)
+@app.get("/visor/composiciones.json", include_in_schema=False)
+def datos_visor(request: Request):
+    nombre = Path(request.url.path).name
+    ruta = db_path().parent / "visor" / nombre
+    return FileResponse(ruta if ruta.is_file() else ROOT / "public" / nombre,
+                        headers={"Cache-Control": "no-cache"})
+
+
+app.mount("/visor", StaticFiles(directory=str(ROOT / "public"), html=True), name="visor")
 if (WEB / "index.html").exists():
     app.mount("/", StaticFiles(directory=str(WEB), html=True), name="web")
 else:

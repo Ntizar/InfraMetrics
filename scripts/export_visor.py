@@ -132,9 +132,9 @@ def main() -> int:
             item_idx[r[1]],
             round(r[2], 4) if isinstance(r[2], float) else r[2],
             prov_i.get(r[3] or "", 0),
-            anio_i.get(r[4] or "", 0),
-            cat_i.get(r[5], 0),
-            contract_i.get(r[6], 0),
+            anio_i.get(r[4] or "", -1),
+            cat_i[r[5]],
+            contract_i[r[6]],
             doc_i.get(ev_doc.get(r[0]), -1),
         ])
 

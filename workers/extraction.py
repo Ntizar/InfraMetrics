@@ -287,9 +287,10 @@ def extract_pendientes(con, limit: int = 50) -> dict:
     """Extrae documentos descargados que sean BC3 o archivos que puedan contenerlo."""
     rows = con.execute(
         """SELECT d.id FROM documents d
-           LEFT JOIN extraction_runs r ON r.document_id=d.id AND r.status='ok'
+           LEFT JOIN extraction_runs r ON r.document_id=d.id AND r.status IN ('ok','sin_bc3')
            WHERE d.status='ok' AND d.format IN ('bc3','zip','rar','xlsx','csv') AND r.id IS NULL
-           ORDER BY CASE d.doc_type WHEN 'presupuesto_bc3' THEN 1 ELSE 5 END, d.id LIMIT ?""",
+           AND (SELECT count(*) FROM extraction_runs e WHERE e.document_id=d.id AND e.status='error') < 3
+           ORDER BY CASE WHEN d.contract_id IN (SELECT id FROM contracts WHERE province_code='28') THEN 0 ELSE 1 END, CASE d.doc_type WHEN 'presupuesto_bc3' THEN 1 ELSE 5 END, d.id LIMIT ?""",
         (limit,),
     ).fetchall()
     res = {"intentados": 0, "ok": 0, "sin_bc3": 0, "error": 0, "raw_items": 0}

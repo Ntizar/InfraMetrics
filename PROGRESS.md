@@ -1,7 +1,17 @@
 # PROGRESS.md — InfraMetrics
 
 > Estado vivo. Cualquier agente que retome el proyecto empieza por aquí.
-> Última actualización: **2026-12-14** (noche, 2.º lote: 128.635 observaciones / 149 expedientes,
+## 2026-12-18 · Radar y presupuesto
+
+Prueba real aislada de sindicación 643. 56 expedientes de obra, 547 enlaces ATOM,
+16 fichas, seis descargas, cinco BC3, 403 partidas E normalizadas, 128 estimaciones D.
+Madrid aportó cuatro expedientes y tres BC3 con 227 partidas. Dos carecen de unidad,
+por lo que se ofrecen 225 en la selección. El sexto archivo (.men) queda sin extractor.
+Verificada la exportación local y el presupuesto en Chromium móvil. Qwen probado
+con respuestas simuladas. Sin acceso a la VM para activar cron o comprobar producción.
+Operación y límites en [RADAR](docs/RADAR.md).
+
+> Actualización anterior: **2026-12-14** (noche, 2.º lote: 128.635 observaciones / 149 expedientes,
 +subtipo por objeto, tabla de observaciones y enlace al original en cada dato).
 
 ## 1. Qué existe y funciona HOY

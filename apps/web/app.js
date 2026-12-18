@@ -4,6 +4,7 @@
     ["index.html", "Inicio"],
     ["buscar.html", "Buscador"],
     ["proyectos.html", "Proyectos"],
+    ["/visor/#/presupuesto", "Presupuestar"],
     ["auditor.html", "Auditor"],
     ["calidad.html", "Calidad"],
     ["metodologia.html", "Metodología"],

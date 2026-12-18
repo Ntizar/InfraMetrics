@@ -12,7 +12,14 @@ Responde, con trazabilidad hasta el documento original, a:
 > ¿Cuánto cuesta realmente construir cualquier infraestructura en España, en cada territorio, en
 > cada momento y bajo qué condiciones contractuales?
 
-## Estado real (2026-12-14)
+## Presupuestos y radar de Madrid · 18 de diciembre de 2026
+
+[Guía de la VM, cron, Qwen4 y método](docs/RADAR.md) · [Presupuestar con la API local](http://127.0.0.1:8788/visor/#/presupuesto)
+
+El visor incluye 225 partidas con unidad de tres obras madrileñas en una selección independiente.
+Admite mediciones, precios propios, escenarios por expediente, GG, BI, IVA y CSV con fuentes.
+
+## Estado anterior (2026-12-14)
 
 | Bloque | Estado |
 |---|---|

@@ -404,9 +404,7 @@ function render() {
       BU.y = el.value; render();
     } else if (sec === 'presupuesto' && el.id === 'bup') {
       BU.p = el.value; render();
-    } else if (sec === 'presupuesto' && el.classList && el.classList.contains('cqty')) {
-      const a = cestaGet(); const ent = a.find((x) => x.code === el.dataset.code);
-      if (ent) { ent.qty = Math.max(0, +el.value || 0); cestaSet(a); render(); }
+
     }
   };
   try {
@@ -789,8 +787,8 @@ function groupStats(arr, keyFn) {
 
 function srcLinks(c, doc) {
   const out = [];
-  if (doc && doc[1]) out.push(`<a href="${esc(doc[1])}" target="_blank" rel="noopener" style="color:var(--acc)">documento original ↗</a>`);
-  if (c && c.url) out.push(`<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--acc)">ficha del expediente ↗</a>`);
+  if (/^https?:\/\//i.test(doc?.[1])) out.push(`<a href="${esc(doc[1])}" target="_blank" rel="noopener" style="color:var(--acc)">documento original ↗</a>`);
+  if (/^https?:\/\//i.test(c?.url)) out.push(`<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--acc)">ficha del expediente ↗</a>`);
   return out.join(' · ');
 }
 
@@ -1040,138 +1038,182 @@ function cestaSet(a) {
 function cestaCodigos() { return cestaGet().map((x) => x.code); }
 function addCesta(code, qty) {
   const a = cestaGet();
-  const ent = a.find((x) => x.code === code);
+  const ent = a.find((x) => !x.propia && x.code === code);
   if (ent) ent.qty = (+ent.qty || 0) + (+qty || 0);
   else a.push({ code, qty: +qty || 1 });
   cestaSet(a);
   renderNav(parseHash().parts[0] || 'resumen');
 }
-function budStats(i) {
-  const arr = OBS[i];
-  if (!arr || !arr.length) return null;
-  const y = BU.y === '' ? null : +BU.y;
-  const p = BU.p === '' || BU.p == null ? -1 : +BU.p;
-  const vals = []; const cs = new Set();
-  for (const o of arr) {
-    if (CATS[o[3]] !== 'E') continue;
-    if (p >= 0 && o[1] !== p) continue;
-    if (y != null && YEARS[o[2]] !== y) continue;
-    vals.push(o[0]); cs.add(o[4]);
+function muestra(i) {
+  const grupos = new Map(), fuentes = [];
+  for (const o of OBS[i]) {
+    const [precio, provincia, anio, cat, contrato, doc] = o;
+    if (CATS[cat] !== 'E' || !(precio > 0) || !CONTRACTS[contrato] || !DOCS[doc]?.[1]) continue;
+    if (+BU.p >= 0 && provincia !== +BU.p) continue;
+    if (BU.y && YEARS[anio] !== +BU.y) continue;
+    if (!grupos.has(contrato)) grupos.set(contrato, []);
+    grupos.get(contrato).push(precio);
+    fuentes.push(o);
   }
-  return vals.length ? statsOf(vals, cs.size) : null;
+  const valores = [...grupos.values()].map(v => statsOf(v).median);
+  return { fuentes, st: statsOf(valores, valores.length) };
 }
-function budDesc() {
-  const y = BU.y === '' ? 'todos los años' : 'año ' + BU.y;
-  const pi = (BU.p === '' || BU.p == null) ? -1 : +BU.p;
-  const p = pi >= 0 ? D.provincias[pi][1] : 'todas las provincias';
-  return 'Mediana E · ' + y + ' · ' + p;
+
+const cent = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const proyecto = { nombre: 'Nuevo proyecto', gg: 0, bi: 0, iva: 0, escenario: 'median' };
+try { Object.assign(proyecto, JSON.parse(localStorage.getItem('im-obra') || '{}')); } catch {}
+function guardarObra() {
+  localStorage.setItem('im-obra', JSON.stringify(proyecto));
 }
-let _aniosDatos = null;
-function aniosConDatos() {
-  if (_aniosDatos) return _aniosDatos;
-  _aniosDatos = (D.anios || []).map(Number).filter((y) => y >= 1995 && y <= 2026).sort((a, b) => b - a);
-  return _aniosDatos;
-}
-function bajaRatio() {
-  const B = D.resumen && D.resumen.baja;
-  if (!B || !B.med) return null;
-  if (BU.y !== '') {
-    const row = (B.por_anio || []).find((r) => String(r[0]) === String(BU.y));
-    if (row && row[1] >= 10) return row[2];
-  }
-  return B.med;
-}
-function bajaNota() {
-  const B = D.resumen && D.resumen.baja;
-  if (!B) return '';
-  const r = bajaRatio();
-  const by = (BU.y !== '' && r !== B.med) ? 'año ' + BU.y : 'mediana histórica';
-  return by + ' · ratio adjudicación/presupuesto ' + (r ? fmtN(r * 100) : '—') + ' % (baja ' + (r ? fmtN((1 - r) * 100) : '—') + ' %; n=' + fmtInt(B.n) + ')';
-}
-function cestaItems() {
-  const porCodigo = new Map();
-  for (const it of ITEMS) porCodigo.set(it.code, it);
-  const out = [];
-  for (const ent of cestaGet()) {
-    const it = porCodigo.get(ent.code);
-    if (!it) continue;
-    out.push({ it, qty: +ent.qty || 0, st: budStats(it.i) });
-  }
-  return out;
+function calcularObra() {
+  const catalogo = new Map(ITEMS.map(it => [it.code, it]));
+  const filas = cestaGet().map(ent => {
+    const it = ent.propia || catalogo.get(ent.code);
+    const {fuentes, st} = it && !ent.propia ? muestra(it.i) : {fuentes: [], st: null};
+    const precio = ent.manual ?? (st && st.n >= 3 && it.unit && it.unit !== '%' ? st[proyecto.escenario] : null);
+    return { ...ent, it, fuentes, st, precio, importe: precio == null ? null : cent(precio * ent.qty) };
+  });
+  const pem = cent(filas.reduce((s,f) => s + (f.importe ?? 0), 0));
+  const gg = cent(pem * proyecto.gg / 100), bi = cent(pem * proyecto.bi / 100);
+  const base = cent(pem + gg + bi), iva = cent(base * proyecto.iva / 100);
+  return { filas, pem, gg, bi, base, iva, total: cent(base + iva), pendientes: filas.filter(f => f.precio == null).length };
 }
 function viewPresupuesto() {
-  const rows = cestaItems();
-  if (!rows.length) {
-    return `<div class="card"><h2>Presupuesto</h2>
-      <p class="muted">Aún no has añadido conceptos. Busca un concepto, abre su ficha y pulsa <b>Añadir al presupuesto</b>: aquí se multiplica por la cantidad y se suma todo.</p>
-      <div class="pill-row"><a class="btn on" href="#/buscar">Buscar conceptos</a></div>
-      <p class="small muted">Los importes usan la <b>mediana nacional</b> de las observaciones de proyecto (categoría E) de cada concepto, con su banda P25–P75. Es una estimación de orden de magnitud, no un proyecto: cada fila enlaza a su ficha, donde puedes filtrar por año y provincia y ver las observaciones con su documento original.</p></div>`;
-  }
-  let tot = 0, t25 = 0, t75 = 0, sin = 0, tventa = 0;
-  const ratio = bajaRatio();
-  const trs = rows.map(({ it, qty, st }) => {
-    const imp = st ? st.median * qty : null;
-    if (st && st.p25 != null) { tot += imp; t25 += st.p25 * qty; t75 += st.p75 * qty; if (ratio) tventa += st.median * ratio * qty; } else sin++;
-    return `<tr>
-      <td><a href="#/stats/${it.i}" style="color:inherit;text-decoration:underline dotted"><b>${esc(it.name)}</b></a><div class="cd">${esc(it.code)}</div></td>
-      <td>${esc(it.unit || '—')}</td>
-      <td class="num"><input class="cqty" data-code="${esc(it.code)}" type="number" step="any" min="0" value="${qty}" style="width:80px;text-align:right"></td>
-      <td class="num">${st ? fmtN(st.median) : '—'}</td>
-      <td class="num">${st && ratio ? fmtN(st.median * ratio) : '—'}</td>
-      <td class="num">${st ? fmtInt(st.n) : '0'}</td>
-      <td class="num"><b>${imp != null ? fmtN(imp) + ' €' : '—'}</b></td>
-      <td class="num">${st ? fmtShort(st.p25 * qty) + ' – ' + fmtShort(st.p75 * qty) : '—'}</td>
-      <td><button class="btn sm" data-act="quitar" data-code="${esc(it.code)}" title="Quitar del presupuesto">✕</button></td>
-    </tr>`;
-  }).join('');
-  const anios = aniosConDatos();
-  const selY = `<select id="buy"><option value="">Todos</option>${anios.map((y) => `<option value="${y}"${String(BU.y) === String(y) ? ' selected' : ''}>${y}</option>`).join('')}</select>`;
-  const selP = `<select id="bup"><option value="-1">Todas</option>${D.provincias.map((p, i) => i === 0 ? '' : `<option value="${i}"${+BU.p === i ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select>`;
-  return `
-  <h2>Presupuesto <span class="muted" style="font-weight:400;font-size:14px">· ${rows.length} conceptos</span></h2>
-  <div class="card" style="margin:0 0 10px">
-    <div class="pill-row"><label class="fld">Año <select id="buy">${selY.replace('<select id="buy">', '').replace('</select>', '')}</select></label><label class="fld">Provincia <select id="bup">${selP.replace('<select id="bup">', '').replace('</select>', '')}</select></label><span class="small muted">${esc(budDesc())}</span></div>
-  </div>
-  <div class="tiles">
-    <div class="tile main"><div class="k">Total (mediana)</div><div class="v">${fmtN(tot)} €</div></div>
-    <div class="tile"><div class="k">Banda P25 – P75</div><div class="v">${fmtShort(t25)} – ${fmtShort(t75)} €</div></div>
-    <div class="tile"><div class="k">Venta estimada (con baja)</div><div class="v">${ratio ? fmtN(tventa) + ' €' : '—'}</div></div>
-    <div class="tile"><div class="k">Sin precio (n &lt; 3)</div><div class="v">${sin}</div></div>
-  </div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto</th><th>Ud</th><th class="num">Cantidad</th><th class="num">Mediana €/ud</th><th class="num">Venta est. €/ud</th><th class="num">n</th><th class="num">Importe</th><th class="num">P25 – P75</th><th></th></tr></thead>
-  <tbody>${trs}</tbody></table></div>
-  <div class="pill-row" style="margin-top:12px">
-    <button class="btn sm" data-act="csvp">Descargar presupuesto (CSV)</button>
-    <button class="btn sm" data-act="vaciar">Vaciar</button>
-    <a class="btn sm" href="#/buscar">Seguir añadiendo →</a>
-  </div>
-  <p class="small muted">La <b>venta estimada</b> aplica a la mediana el ratio adjudicación/presupuesto observado en PLACSP (${esc(bajaNota())}): es lo que viene a quedar tras la baja de la competencia, no un compromiso. Mediana y cuantiles de las observaciones de proyecto (categoría E) del concepto con el año y la provincia elegidos arriba. Cambia la cantidad y el total se recalcula. Cada concepto enlaza a su ficha para ver sus observaciones con su documento original.</p>`;
+  const {filas, pem, gg, bi, base, iva, total, pendientes} = calcularObra();
+  const opcion = (v, t, actual) => `<option value="${v}" ${String(v)===String(actual)?'selected':''}>${esc(String(t))}</option>`;
+  const campo = (k,t) => `<label class="fld">${t} %<input type="number" min="0" max="100" step="any" style="width:82px" data-obra="${k}" value="${proyecto[k]}"></label>`;
+  const euros = n => n == null ? 'Pendiente' : fmtN(n)+' €';
+  return `<h2>Presupuesto de obra</h2>
+  <div class="card"><div class="pill-row">
+  <label class="fld">Proyecto<input data-obra="nombre" value="${esc(proyecto.nombre)}"></label>
+  <label class="fld">Ámbito<select id="bup">${opcion(-1,'España',BU.p)}${D.provincias.map((p,i)=> i ? opcion(i,p[1],BU.p):'').join('')}</select></label>
+  <label class="fld">Año<select id="buy">${opcion('','Todos',BU.y)}${YEARS.filter(y=>y>=1995 && y<=new Date().getFullYear()).reverse().map(y=>opcion(y,y,BU.y)).join('')}</select></label>
+  <label class="fld">Escenario<select data-obra="escenario">${[['p25','P25 · bajo'],['median','Mediana'],['p75','P75 · alto']].map(([k,t])=>opcion(k,t,proyecto.escenario)).join('')}</select></label></div>
+  <p class="small muted">Precios de proyecto E en euros nominales. Cada expediente aporta su mediana. Se requieren tres expedientes para valorar automáticamente. Comprueba las especificaciones en los originales. Los precios manuales se mantienen al cambiar de ámbito.</p>
+  <input id="partida" type="search" style="width:100%" placeholder="Añadir partida del ámbito elegido · busca excavación, acero, tubería…" aria-label="Buscar partida">
+  <div id="hallazgos"></div>
+  <details id="madrid" style="margin:14px 0"><summary><b>Madrid · partidas originales por obra</b></summary><section>Cargando…</section></details>
+  <details><summary>Crear una partida propia</summary><form id="propia" class="pill-row">
+  <input name="nombre" required maxlength="240" placeholder="Descripción">
+  <input name="unidad" required maxlength="20" placeholder="Unidad">
+  <input name="precio" required type="number" step="any" min="0" placeholder="Precio unitario">
+  <button class="btn">Añadir partida</button></form></details></div>
+  <div class="tiles">${[['Ejecución material',pem],['GG + BI',cent(gg+bi)],['Base sin IVA',base],['IVA',iva],[pendientes?'Parcial · '+pendientes+' pendientes':'Total con IVA',total]].map(([k,v],i)=>`<div class="tile ${i===4?'main':''}"><div class="k">${k}</div><div class="v">${euros(v)}</div></div>`).join('')}</div>
+  <div class="pill-row">${campo('gg','Gastos generales')}${campo('bi','Beneficio industrial')}${campo('iva','IVA')}</div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Concepto y fuentes</th><th>Ud</th><th>Medición</th><th>P25 – P75 · €/ud</th><th>Manual €/ud</th><th>Aplicado</th><th>Importe</th><th></th></tr></thead><tbody>
+  ${filas.map((f,i)=>`<tr><td style="white-space:normal;min-width:220px"><b>${esc(f.it?.name || f.code)}</b>
+  ${f.ref ? `<p>Madrid · ${esc(f.ref.expediente)} · ${esc(f.ref.fecha)} · E original ${euros(f.ref.precio)}<br>${srcLinks(f.ref,[null,f.ref.documento])}</p>` : ''}
+  ${f.propia ? '' : `<details><summary>${f.st?.n || 0} expedientes · ${f.fuentes.length} registros</summary>
+  ${f.fuentes.map(o=>`<p>${YEARS[o[2]]} · ${euros(o[0])} · ${esc(CONTRACTS[o[4]].title)}<br>${srcLinks(CONTRACTS[o[4]],DOCS[o[5]])}</p>`).join('')}</details>`}</td>
+  <td>${esc(f.it?.unit || '—')}</td>
+  ${['qty','manual'].map((k,j)=>`<td><input aria-label="${j?'Precio manual':'Medición'}" data-fila="${i}" data-clave="${k}" type="number" min="0" step="any" style="width:88px" placeholder="Auto" value="${f[k]??''}"></td>${j?'':'<td>'+(f.st?fmtN(f.st.p25)+' – '+fmtN(f.st.p75):'—')+'</td>'}`).join('')}
+  <td>${euros(f.precio)}</td><td><b>${euros(f.importe)}</b></td><td><button class="btn sm" data-quitar="${i}">Quitar</button></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="pill-row"><button class="btn on" id="csvp">Exportar presupuesto CSV</button><button class="btn" id="limpiar">Vaciar partidas</button><a class="btn" href="#/buscar">Catálogo completo</a></div>
+  <p class="small muted">Guardado en este navegador. GG y BI sobre ejecución material. IVA sobre la base. Los importes parciales excluyen las partidas pendientes.</p>`;
 }
+
+let madridDatos;
+function referenciasMadrid() {
+  const panel = $('#madrid');
+  panel.ontoggle = async () => {
+    if (!panel.open) return;
+    const destino = panel.querySelector('section');
+    try {
+      madridDatos ??= await fetch('madrid.json').then(r=>r.json());
+      destino.innerHTML = '<p class="small muted">Selección de PLACSP independiente de los filtros. Añade el precio de proyecto original como referencia fija, con medición inicial de una unidad.</p><input type="search" placeholder="Filtrar por obra, código o descripción" style="width:100%"><div></div>';
+      const filtro = destino.querySelector('input');
+      filtro.oninput = () => {
+        const q = norm(filtro.value).trim().split(/\s+/);
+        destino.querySelector('div').innerHTML = madridDatos.map((d,i)=>{
+          const registros = d.partidas.map(([codigo,texto,u,precio,fecha,,,confianza],j)=>{
+            const contenido = norm([d.titulo,d.expediente,codigo,texto].join(' '));
+            if (!q.every(t=>contenido.includes(t))) return '';
+            return `<p><button class="btn sm" data-ref="${i}:${j}">Añadir · ${fmtN(precio)} €/${esc(u)}</button> ${esc(codigo)} · ${esc(fecha)}${confianza < .5 ? ' · Revisar clasificación' : ''}<br>${esc(texto)}</p>`;
+          }).filter(Boolean);
+          return registros.length ? `<details ${q[0]?'open':''}><summary><b>${esc(d.titulo)}</b> · ${registros.length} partidas</summary>
+          ${srcLinks(d,[null,d.documento])}${registros.join('')}</details>` : '';
+        }).join('') || 'Sin coincidencias en la selección.';
+      };
+      filtro.oninput();
+    } catch { destino.textContent='No se pudo leer la selección de Madrid.'; }
+  };
+}
+
 function wirePresupuesto() {
-  const view = $('#view');
-  view.onclick = (e) => {
-    const rm = e.target.closest('[data-act="quitar"]');
-    if (rm) { cestaSet(cestaGet().filter((x) => x.code !== rm.dataset.code)); render(); return; }
-    if (e.target.closest('[data-act="vaciar"]')) {
-      if (confirm('¿Vaciar el presupuesto?')) { cestaSet([]); render(); }
+  referenciasMadrid();
+  const vista = $('#view'), previo = vista.onchange;
+  vista.onchange = e => {
+    const el = e.target, {obra, fila, clave} = el.dataset;
+    if (el.validity && !el.validity.valid) { el.reportValidity(); return; }
+    if (obra) {
+      proyecto[obra] = el.type==='number' ? +el.value : el.value;
+      guardarObra();
+    } else if (fila != null) {
+      const filas = cestaGet();
+      filas[fila][clave] = clave==='manual' && !el.value ? null : +el.value;
+      cestaSet(filas);
+    } else {
+      previo(e);
+      if (el.id==='bup' || el.id==='buy') {
+        proyecto.provincia = D.provincias[+BU.p]?.[0] ?? '*';
+        proyecto.anio = BU.y;
+        guardarObra();
+      }
       return;
     }
-    if (e.target.closest('[data-act="csvp"]')) {
-      const rt = bajaRatio();
-      const rows = [['concepto', 'codigo', 'unidad', 'cantidad', 'mediana_eur_ud', 'venta_estimada_eur_ud', 'p25', 'p75', 'n_obs', 'expedientes', 'importe_mediana', 'importe_venta_estimada', 'importe_p25', 'importe_p75']];
-      for (const { it, qty, st } of cestaItems()) {
-        rows.push([it.name, it.code, it.unit, qty, st ? st.median : '', st && rt ? st.median * rt : '', st ? st.p25 : '', st ? st.p75 : '',
-          st ? st.n : 0, st && st.contracts != null ? st.contracts : '',
-          st ? st.median * qty : '', st && rt ? st.median * rt * qty : '', st ? st.p25 * qty : '', st ? st.p75 * qty : '']);
-      }
-      downloadCSV('inframetrics_presupuesto.csv', rows);
-    }
+    render();
   };
+  $('#propia').onsubmit = e => {
+    e.preventDefault();
+    const datos = new FormData(e.target);
+    const propia = {name: datos.get('nombre').trim(), unit: datos.get('unidad').trim()};
+    if (!propia.name || !propia.unit) return;
+    cestaSet([...cestaGet(), {code:'manual-'+Date.now(), propia, qty:1, manual:+datos.get('precio')}]);
+    render();
+  };
+  $('#partida').oninput = e => {
+    const q = norm(e.target.value.trim());
+    const resultados = [];
+    if (q.length>=2) for (const it of ITEMS) {
+      if (!q.split(/\s+/).every(t=>it.nn.includes(t)||it.nd.includes(t)||it.nc.includes(t))) continue;
+      const {st} = muestra(it.i);
+      if (st) resultados.push({it,st});
+    }
+    $('#hallazgos').innerHTML = resultados.sort((a,b)=>b.st.n-a.st.n).slice(0,12).map(({it,st})=>
+      `<p><button class="btn sm" data-sumar="${it.i}">Añadir</button> ${esc(it.name)} · ${fmtN(st.median)} €/${esc(it.unit || '?')} · ${st.n} exp.</p>`
+    ).join('') || (q.length>=2?'Sin referencias. Prueba otro término o amplía el ámbito.':'');
+  };
+  vista.onclick = e => {
+    const {sumar, quitar} = e.target.dataset;
+    if (e.target.dataset.ref) {
+      const [i,j] = e.target.dataset.ref.split(':');
+      const {partidas,...datos} = madridDatos[i];
+      const [code,name,unit,precio,fecha] = partidas[j];
+      const ref = {...datos,precio,fecha};
+      cestaSet([...cestaGet(), {code, propia:{name,unit}, qty:1, manual:precio, ref}]);
+    } else if (sumar!=null) addCesta(ITEMS[sumar].code,1);
+    else if (quitar!=null) cestaSet(cestaGet().filter((_,i)=>i!==+quitar));
+    else if (e.target.id==='limpiar' && confirm('¿Vaciar las partidas?')) cestaSet([]);
+    else if (e.target.id==='csvp') return exportarObra();
+    else return;
+    render();
+  };
+}
+function exportarObra() {
+  const r = calcularObra();
+  const rows = [['Proyecto',proyecto.nombre,D.provincias[+BU.p]?.[1] || 'España',BU.y || 'Todos',proyecto.escenario],
+    ['Concepto','Código','Ud','Medición','Origen','Expedientes','P25','P50','P75','Precio','Importe','Documentos PLACSP','Expediente fijo','Fecha E','SHA256','E original']];
+  for (const f of r.filas) rows.push([f.it?.name,f.code,f.it?.unit,f.qty,f.ref && f.manual===f.ref.precio?'Madrid E fija':f.manual!=null?'Manual':f.precio==null?'Pendiente':'Proyecto E',
+    f.ref?1:f.st?.n||0,f.st?.p25,f.st?.median,f.st?.p75,f.precio,f.importe,f.ref?.documento || [...new Set(f.fuentes.map(o=>DOCS[o[5]][1]))].join(' '),f.ref?.expediente,f.ref?.fecha,f.ref?.sha,f.ref?.precio]);
+  rows.push(['PEM',r.pem],['GG',proyecto.gg+'%',r.gg],['BI',proyecto.bi+'%',r.bi],['Base',r.base],['IVA',proyecto.iva+'%',r.iva],
+    [r.pendientes?'PARCIAL':'Total',r.total,'Pendientes',r.pendientes]);
+  downloadCSV('inframetrics_presupuesto.csv',rows);
 }
 
 function downloadCSV(name, rows) {
   const csv = rows.map((r) => r.map((c) => {
-    const s = String(c == null ? '' : c);
+    const s = typeof c === 'string' && /^\s*[=+@-]/.test(c) ? "'"+c : String(c ?? '');
     return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }).join(';')).join('\n');
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -1688,6 +1730,8 @@ function init() {
     .then((d) => {
       D = d;
       prep();
+      BU.p = String(D.provincias.findIndex(p => p[0] === (proyecto.provincia ?? '28')));
+      BU.y = proyecto.anio || '';
       window.addEventListener('hashchange', render);
       render();
       const btn = $('#theme');
