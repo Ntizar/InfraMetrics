@@ -1,0 +1,61 @@
+name: Exportar SQLite público
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/export_sqlite.py
+      - tests/test_export_sqlite.py
+      - datos/README.md
+      - datos/*.csv
+      - .github/workflows/export-sqlite.yml
+
+concurrency:
+  group: export-sqlite-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/export_sqlite.py
+            /tests/test_export_sqlite.py
+            /datos/README.md
+            /datos/expedientes*.csv
+            /datos/conceptos*.csv
+            /datos/observaciones*.csv
+            /datos/estadisticas*.csv
+            /datos/evidencias*.csv
+            /datos/mediciones*.csv
+            /datos/adjudicaciones*.csv
+            /datos/proyectos*.csv
+            /datos/mano_de_obra*.csv
+            /datos/calidad_checks*.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validar y generar la base
+        run: |
+          python -m unittest discover -s tests -p test_export_sqlite.py -v
+          python scripts/export_sqlite.py --out "$RUNNER_TEMP/inframetrics.db.gz"
+      - name: Publicar y comprobar solo el activo compacto
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view datos --repo "${{ github.repository }}"
+          gh release upload datos "$RUNNER_TEMP/inframetrics.db.gz" --repo "${{ github.repository }}" --clobber
+          mkdir -p "$RUNNER_TEMP/verify"
+          gh release download datos --repo "${{ github.repository }}" --pattern inframetrics.db.gz --dir "$RUNNER_TEMP/verify"
+          cmp "$RUNNER_TEMP/inframetrics.db.gz" "$RUNNER_TEMP/verify/inframetrics.db.gz"
